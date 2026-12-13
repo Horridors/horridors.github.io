@@ -702,36 +702,84 @@
       return;
     }
 }
+  // Where the page's own buttons sit (coins, gems, Clues, Tasks), measured in picture units,
+  // so the words painted here never hide underneath them.
+  const hudClear = { t: -1e9, top: 34, bottom: VIEW_H - 14 };
+  function measureHudClear() {
+    const now = performance.now();
+    if (now - hudClear.t < 400) return hudClear;
+    hudClear.t = now;
+    let top = 34, bottom = VIEW_H - 14;
+    try {
+      const cr = canvas.getBoundingClientRect();
+      if (cr.width > 0 && cr.height > 0) {
+        const k = VIEW_H / cr.height;
+        for (const id of ['hud-coins', 'btn-gems', 'btn-notes', 'btn-tasks']) {
+          const el = document.getElementById(id); if (!el) continue;
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height) continue;
+          if (r.left - cr.left > cr.width * 0.6 || r.right < cr.left) continue;
+          const t = (r.top - cr.top) * k, b = (r.bottom - cr.top) * k;
+          if (b < VIEW_H * 0.45) top = Math.max(top, b + 8);
+          else if (t > VIEW_H * 0.45) bottom = Math.min(bottom, t - 8);
+        }
+      }
+    } catch (e) { /* keep the usual places */ }
+    hudClear.top = Math.min(top, VIEW_H * 0.4);
+    hudClear.bottom = Math.max(bottom, VIEW_H * 0.6);
+    return hudClear;
+  }
+  const _kl6 = (t) => (window.HorridorsTouch && window.HorridorsTouch.keyLabel) ? window.HorridorsTouch.keyLabel(t) : t;
+
   function drawHUD() {
+    const clear = measureHudClear();
     ctx.save();
     ctx.resetTransform && ctx.resetTransform();
+    // Title strip: name, plug count and hearts sit together in the middle, clear of the coin counter and the fullscreen button
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.fillRect(0, 0, VIEW_W, 30);
-    ctx.fillStyle = '#6fe0c5';
     ctx.font = '700 13px system-ui, sans-serif';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText("LEVEL 6 — SOCKY SHOK'S ROOM", 10, 15);
+    ctx.textBaseline = 'middle';
+    const nameTxt = "LEVEL 6: SOCKY SHOK'S ROOM";
+    const plugTxt = `Plugs ${state.pluggedCount} / 3`;
+    const nameW = ctx.measureText(nameTxt).width, gapW = 18, plugW = ctx.measureText(plugTxt).width, heartsW = 3 * 22;
+    const tx0 = VIEW_W / 2 - (nameW + gapW + plugW + gapW + heartsW) / 2;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#6fe0c5';
+    ctx.fillText(nameTxt, tx0, 15);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(plugTxt, tx0 + nameW + gapW, 15);
     // HP hearts
-    ctx.textAlign = 'right';
     for (let i = 0; i < 3; i++) {
       ctx.fillStyle = i < state.hp ? '#ff6a9a' : '#3a2230';
       ctx.beginPath();
-      const hx = VIEW_W - 20 - i * 22, hy = 15;
+      const hx = tx0 + nameW + gapW + plugW + gapW + 11 + i * 22, hy = 11;
       ctx.moveTo(hx, hy + 4);
       ctx.bezierCurveTo(hx - 10, hy - 6, hx - 14, hy + 4, hx, hy + 10);
       ctx.bezierCurveTo(hx + 14, hy + 4, hx + 10, hy - 6, hx, hy + 4);
       ctx.fill();
     }
-    // Plug counter
-    ctx.fillStyle = '#fff';
-    ctx.font = '700 12px system-ui';
-    ctx.textAlign = 'left';
-    ctx.fillText(`Plugs pulled: ${state.pluggedCount}/3`, 10, 48);
-    // Speaker line
+    // What to do next, on a dark strip under the counters
+    let hintTxt = '';
+    if (state.scene === 'play' && !state.socky.defeated) {
+      if (state.pluggedCount >= 3) hintTxt = _kl6('Now pull the MAIN PLUG at the socket on the rug! Press E');
+      else if (player.carrying) hintTxt = _kl6('Carry the plug to the socket on the rug, then press E');
+      else hintTxt = _kl6(`Find a glowing plug and press E to grab it (${state.pluggedCount}/3). Dodge the zaps!`);
+    }
+    if (hintTxt) {
+      ctx.font = '600 12px system-ui';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const hw = ctx.measureText(hintTxt).width + 24, hy = clear.top;
+      ctx.fillStyle = 'rgba(8,4,16,0.7)';
+      ctx.fillRect(VIEW_W / 2 - hw / 2, hy, hw, 24);
+      ctx.fillStyle = state.pluggedCount >= 3 ? 'rgba(255, 216, 74, 0.96)' : 'rgba(255,255,255,0.92)';
+      ctx.fillText(hintTxt, VIEW_W / 2, hy + 12);
+    }
+    // Speaker line, above the Clues and Tasks buttons
     if (state.speakerLine && state.speakerT > 0) {
       const line = state.speakerLine;
       const w = Math.min(VIEW_W - 60, 700);
-      const x = (VIEW_W - w) / 2, y = VIEW_H - 70;
+      const x = (VIEW_W - w) / 2, y = Math.min(VIEW_H - 70, clear.bottom - 48);
       ctx.fillStyle = 'rgba(0,0,0,0.78)';
       ctx.fillRect(x, y, w, 48);
       ctx.strokeStyle = '#6fe0c5'; ctx.lineWidth = 2;
@@ -749,7 +797,15 @@
     ctx.restore();
   }
 
+  // Everything the 3D view needs to draw this level. The game rules above stay exactly as they are.
+  const L6_3D = { W: WORLD_W, H: WORLD_H, ARENA, SOCKET, obstacles, coins, zaps, player, thistle, state };
+
   function render() {
+    if (window.H3D && window.H3D.frame('l6', L6_3D)) {
+      ctx.clearRect(0, 0, VIEW_W, VIEW_H);     // the flat canvas stays on top, see-through, for the words
+      drawHUD();
+      return;
+    }
     ctx.fillStyle = '#0a0612';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     ctx.save();
@@ -800,6 +856,7 @@
 
   function resetL6State() {
     state.scene = 'play';
+    state.run = (state.run || 0) + 1;          // tells the 3D view to build the room afresh
     state.socky.defeated = false;
     state.pluggedCount = 0; state.hp = 3;
     state.ending = false; state.hitCd = 0;
@@ -814,6 +871,8 @@
   }
 
   function start() {
+    // Make sure the page is tagged as Level 6 (arriving from Level 5's "Continue" used to leave the old tag in place)
+    try { if (typeof __setActiveLevelClass === 'function') __setActiveLevelClass(6); } catch (e) { /* cosmetic only */ }
     const toHide = [
       'overlay-title','overlay-end','overlay-caught','overlay-notes',
       'overlay-l2-title','overlay-l2-end',
@@ -868,6 +927,7 @@
   document.getElementById('btn-l6-next')?.addEventListener('click', () => {
     document.getElementById('overlay-l6-end').classList.add('hidden');
     running = false; stopAmbient();
+    if (window.H3D) window.H3D.release();        // Level 7 is drawn the flat way
     window.removeEventListener('keydown', keydown);
     window.removeEventListener('keyup', keyup);
     window.removeEventListener('blur', blur);
@@ -898,10 +958,18 @@
     isRunning: () => running,
     stop: () => {
       running = false; stopAmbient();
+      if (window.H3D) window.H3D.release();
       window.removeEventListener('keydown', keydown);
       window.removeEventListener('keyup', keyup);
       window.removeEventListener('blur', blur);
     },
+  };
+  // Handle for automated checks (same idea as the other levels)
+  window.__level6 = {
+    state, player, thistle, coins, zaps, obstacles, SOCKET,
+    teleport: (x, y) => { player.x = x; player.y = y; thistle.trail.length = 0; },
+    interact: () => { justPressed.add('e'); },
+    fireZap,
   };
   console.log('[Level 6] Loaded. Call window.__startLevel6() to begin.');
 })();

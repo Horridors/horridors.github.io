@@ -446,8 +446,7 @@
         state.screenFlash = 0.7; sfx('hit');
         if (state.hp <= 0) {
           speak('Knocked down. Restarting the fight.', 2400);
-          const W2 = window.HorridorsWallet;
-          state.hp = 3 + (W2 && W2.hasPowerup('extraHp') ? 1 : 0);
+          state.hp = maxHearts();          // every heart comes back, shop extras included
           state.boss.stage = 0; state.boss.mossLevel = 0;
           state.objectives.forEach(o => o.done = false);
           player.x = WORLD_W/2 - 11; player.y = ARENA.y2 - 80;
@@ -689,39 +688,85 @@
     ctx.restore();
   }
 
+  // Where the page's own buttons sit (coins, gems, Clues, Tasks), measured in picture units,
+  // so the words painted here never hide underneath them.
+  const hudClear = { t: -1e9, top: 34, bottom: VIEW_H - 14 };
+  function measureHudClear() {
+    const now = performance.now();
+    if (now - hudClear.t < 400) return hudClear;
+    hudClear.t = now;
+    let top = 34, bottom = VIEW_H - 14;
+    try {
+      const cr = canvas.getBoundingClientRect();
+      if (cr.width > 0 && cr.height > 0) {
+        const k = VIEW_H / cr.height;
+        for (const id of ['hud-coins', 'btn-gems', 'btn-notes', 'btn-tasks']) {
+          const el = document.getElementById(id); if (!el) continue;
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height) continue;
+          if (r.left - cr.left > cr.width * 0.6 || r.right < cr.left) continue;
+          const t = (r.top - cr.top) * k, b = (r.bottom - cr.top) * k;
+          if (b < VIEW_H * 0.45) top = Math.max(top, b + 8);
+          else if (t > VIEW_H * 0.45) bottom = Math.min(bottom, t - 8);
+        }
+      }
+    } catch (e) { /* keep the usual places */ }
+    hudClear.top = Math.min(top, VIEW_H * 0.4);
+    hudClear.bottom = Math.max(bottom, VIEW_H * 0.6);
+    return hudClear;
+  }
+  // The most hearts Chester can have in this fight (the shop can add to the usual three)
+  function maxHearts() {
+    const W = window.HorridorsWallet;
+    return 3 + (W && W.hasPowerup('extraHp') ? 1 : 0) + (W && W.hasPowerup('smallHeart') ? 1 : 0);
+  }
+
   function drawHUD() {
+    const clear = measureHudClear();
     ctx.save();
     ctx.resetTransform && ctx.resetTransform();
+    // Title strip: name, hit count and hearts sit together in the middle, clear of the coin counter and the fullscreen button
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.fillRect(0, 0, VIEW_W, 30);
-    ctx.fillStyle = '#ff7a45';
     ctx.font = '700 13px system-ui, sans-serif';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('LEVEL 7 — BLACKY PANTS', 10, 15);
+    ctx.textBaseline = 'middle';
+    const nameTxt = 'LEVEL 7: BLACKY PANTS';
+    const hitTxt = `Hits ${Math.min(4, state.boss.stage)} / 4`;
+    const nHearts = Math.max(3, maxHearts(), state.hp);
+    const nameW = ctx.measureText(nameTxt).width, gapW = 18, hitW = ctx.measureText(hitTxt).width, heartsW = nHearts * 22;
+    const tx0 = VIEW_W / 2 - (nameW + gapW + hitW + gapW + heartsW) / 2;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ff7a45';
+    ctx.fillText(nameTxt, tx0, 15);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(hitTxt, tx0 + nameW + gapW, 15);
     // Hearts
-    ctx.textAlign = 'right';
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < nHearts; i++) {
       ctx.fillStyle = i < state.hp ? '#ff6a9a' : '#3a2230';
       ctx.beginPath();
-      const hx = VIEW_W - 20 - i * 22, hy = 15;
+      const hx = tx0 + nameW + gapW + hitW + gapW + 11 + i * 22, hy = 11;
       ctx.moveTo(hx, hy + 4);
       ctx.bezierCurveTo(hx - 10, hy - 6, hx - 14, hy + 4, hx, hy + 10);
       ctx.bezierCurveTo(hx + 14, hy + 4, hx + 10, hy - 6, hx, hy + 4);
       ctx.fill();
     }
-    // Next element prompt
+    // Next element prompt, on a dark strip under the counters
     const next = ELEMENTS[state.boss.stage];
-    ctx.textAlign = 'center';
-    if (next && state.boss.state === 'ready') {
+    if (next && state.boss.state === 'ready' && state.scene === 'play') {
+      const hintTxt = `NEXT: ${next.label}  (stand on the matching pylon, then ${fireWord(next.key)})`;
+      ctx.font = '800 13px system-ui';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const hw = ctx.measureText(hintTxt).width + 24, hy = clear.top;
+      ctx.fillStyle = 'rgba(8,4,16,0.72)';
+      ctx.fillRect(VIEW_W / 2 - hw / 2, hy, hw, 24);
       ctx.fillStyle = next.color;
-      ctx.font = '800 14px system-ui';
-      ctx.fillText(`NEXT: ${next.label}  (stand on the matching pylon, then ${fireWord(next.key)})`, VIEW_W/2, 48);
+      ctx.fillText(hintTxt, VIEW_W / 2, hy + 12);
     }
-    // Speaker line
+    // Speaker line, above the Clues and Tasks buttons
     if (state.speakerLine && state.speakerT > 0) {
       const line = state.speakerLine;
       const w = Math.min(VIEW_W - 60, 720);
-      const x = (VIEW_W - w) / 2, y = VIEW_H - 70;
+      const x = (VIEW_W - w) / 2, y = Math.min(VIEW_H - 70, clear.bottom - 48);
       ctx.fillStyle = 'rgba(0,0,0,0.78)';
       ctx.fillRect(x, y, w, 48);
       ctx.strokeStyle = next ? next.color : '#ff7a45'; ctx.lineWidth = 2;
@@ -732,13 +777,23 @@
       ctx.fillText(line, VIEW_W/2, y + 24);
     }
     if (state.screenFlash > 0) {
-      ctx.fillStyle = `rgba(255, 160, 80, ${Math.min(0.35, state.screenFlash)})`;
+      // in 3D the hit already shows as a burst and a little shake, so the whole-screen flash is kept gentle
+      ctx.fillStyle = `rgba(255, 160, 80, ${Math.min(document.body.classList.contains('h3d-on') ? 0.12 : 0.35, state.screenFlash)})`;
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     }
     ctx.restore();
   }
 
+  // Everything the 3D view needs to draw this room (see h3d-levels.js, LV.l7)
+  const L7_3D = { W: WORLD_W, H: WORLD_H, ARENA, PYLONS, ELEMENTS, obstacles, projectiles, bossZaps, player, thistle, state };
+
   function render() {
+    if (window.H3D && window.H3D.frame('l7', L7_3D)) {
+      // The room is drawn in 3D underneath; this canvas only carries the words on top
+      ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+      drawHUD();
+      return;
+    }
     ctx.fillStyle = '#09040f';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     ctx.save();
@@ -840,6 +895,7 @@
   });
 
   function resetL7State() {
+    state.run = (state.run || 0) + 1;          // tells the 3D view to build the room afresh
     state.scene = 'play';
     state.boss.stage = 0; state.boss.mossLevel = 0; state.boss.state = 'ready';
     state.boss.x = WORLD_W/2 - 70; state.boss.y = ARENA.y1 + 180;
@@ -871,6 +927,7 @@
     ];
     for (const id of toHide) document.getElementById(id)?.classList.add('hidden');
     const hud = document.getElementById('hud'); if (hud) hud.classList.add('hidden');
+    try { if (typeof __setActiveLevelClass === 'function') __setActiveLevelClass(7); } catch (e) { /* cosmetic only */ }
     showCutscene();
   }
   function actuallyBegin() {
@@ -914,6 +971,7 @@
     window.removeEventListener('keydown', keydown);
     window.removeEventListener('keyup', keyup);
     window.removeEventListener('blur', blur);
+    if (window.H3D) window.H3D.release();        // Level 8 starts its own 3D picture after its intro
     if (window.__startLevel8) window.__startLevel8();
   });
 
@@ -940,10 +998,18 @@
     isRunning: () => running,
     stop: () => {
       running = false; stopAmbient();
+      if (window.H3D) window.H3D.release();
       window.removeEventListener('keydown', keydown);
       window.removeEventListener('keyup', keyup);
       window.removeEventListener('blur', blur);
     },
+  };
+  // Handle for automated checks (same idea as the other levels)
+  window.__level7 = {
+    state, player, thistle, projectiles, bossZaps, PYLONS, ELEMENTS,
+    teleport: (x, y) => { player.x = x; player.y = y; thistle.trail.length = 0; },
+    press: (k) => { justPressed.add(String(k)); },
+    bossPunch,
   };
   console.log('[Level 7] Loaded. Call window.__startLevel7() to begin.');
 })();

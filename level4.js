@@ -233,6 +233,7 @@
 
   function buildWorld() {
     obstacles.length = 0;
+    obstacles._run = (obstacles._run || 0) + 1;   // tells the 3D view that the level has been laid out again
     furniture.length = 0;
     items.length = 0;
     candles.forEach(c => { c.lit = false; c.flicker = 0; });
@@ -1067,7 +1068,48 @@
     ctx.restore();
   }
 
+  // Where the page's own buttons sit (coins, gems, Clues, Tasks), measured in
+  // picture units, so the words painted here never hide underneath them.
+  const hudClear = { t: -1e9, top: 14, bottom: VIEW_H - 14 };
+  function measureHudClear() {
+    const now = performance.now();
+    if (now - hudClear.t < 400) return hudClear;
+    hudClear.t = now;
+    let top = 14, bottom = VIEW_H - 14;
+    try {
+      const cr = canvas.getBoundingClientRect();
+      if (cr.width > 0 && cr.height > 0) {
+        const k = VIEW_H / cr.height;
+        const els = ['hud-coins', 'btn-gems', 'btn-notes', 'btn-tasks'].map((id) => document.getElementById(id));
+        for (const el of els) {
+          if (!el) continue;
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height) continue;
+          if (r.left - cr.left > cr.width * 0.45 || r.right < cr.left) continue;   // only things on the left side
+          const t = (r.top - cr.top) * k, b = (r.bottom - cr.top) * k;
+          if (b < VIEW_H * 0.45) top = Math.max(top, b + 8);
+          else if (t > VIEW_H * 0.45) bottom = Math.min(bottom, t - 8);
+        }
+      }
+    } catch (e) { /* keep the usual places */ }
+    hudClear.top = Math.min(top, VIEW_H * 0.4);
+    hudClear.bottom = Math.max(bottom, VIEW_H * 0.6);
+    return hudClear;
+  }
+
   function drawHUD() {
+    const clear = measureHudClear();
+    // Bottom-left status row: worked out first so the subtitle can keep clear of it
+    ctx.save();
+    ctx.font = '600 12px system-ui, sans-serif';
+    const fl = state.flashlightOn ? 'ON' : 'OFF';
+    const txt = `🔦 ${fl}   |   🗝 ${state.keys}/${state.totalKeys}   |   🕯 ${state.candleProgress}/3   |   ⭐ ${state.stars}/${state.starsTotal}`;
+    const w2 = ctx.measureText(txt).width + 20, h2 = 26;
+    // with a touch screen the move stick fills the bottom-left corner, so the row goes under the hint at the top
+    const onTouch = document.body.classList.contains('has-touch');
+    const x2 = 14, y2 = onTouch ? clear.top + 32 : clear.bottom - h2;
+    ctx.restore();
+
     // Subtitle
     if (state.speakerLine) {
       ctx.save();
@@ -1078,7 +1120,9 @@
       const w = m.width + pad * 2;
       const h = 32;
       const x = VIEW_W/2 - w/2;
-      const y = VIEW_H - 60;
+      let y = VIEW_H - 60;
+      // a long line would run into the status row, so it sits just above it instead
+      if (x < x2 + w2 + 8 && y < y2 + h2 && y + h > y2) y = y2 - h - 6;
       ctx.fillStyle = 'rgba(12,8,22,0.85)';
       ctx.fillRect(x, y, w, h);
       ctx.strokeStyle = 'rgba(180,140,255,0.45)';
@@ -1105,7 +1149,7 @@
       const m = ctx.measureText(hint);
       const pad = 10;
       const w = m.width + pad*2, h = 26;
-      const x = 14, y = 14;
+      const x = 14, y = clear.top;
       ctx.fillStyle = 'rgba(12,8,22,0.85)';
       ctx.fillRect(x, y, w, h);
       ctx.strokeStyle = 'rgba(180,140,255,0.45)';
@@ -1139,11 +1183,6 @@
     // Bottom-left status row
     ctx.save();
     ctx.font = '600 12px system-ui, sans-serif';
-    const fl = state.flashlightOn ? 'ON' : 'OFF';
-    const txt = `🔦 ${fl}   |   🗝 ${state.keys}/${state.totalKeys}   |   🕯 ${state.candleProgress}/3   |   ⭐ ${state.stars}/${state.starsTotal}`;
-    const m = ctx.measureText(txt);
-    const w2 = m.width + 20, h2 = 26;
-    const x2 = 14, y2 = VIEW_H - h2 - 14;
     ctx.fillStyle = 'rgba(12,8,22,0.85)';
     ctx.fillRect(x2, y2, w2, h2);
     ctx.strokeStyle = 'rgba(180,140,255,0.45)';
@@ -1154,7 +1193,16 @@
     ctx.restore();
   }
 
+  // Everything the 3D view needs to draw this level. The game rules above stay exactly as they are.
+  const L4_3D = { W: WORLD_W, H: WORLD_H, CHAMBERS, STAIRS, obstacles, items, coins, candles, candleNote, furnaceHatch,
+    player, expression, exlena, state };
+
   function render() {
+    if (window.H3D && window.H3D.frame('l4', L4_3D)) {
+      ctx.clearRect(0, 0, VIEW_W, VIEW_H);     // the flat canvas stays on top, see-through, for the words and boxes
+      drawHUD();
+      return;
+    }
     drawFloor();
     drawObstacles();
     drawItems();
@@ -1341,6 +1389,7 @@
     // Hand off to Level 5
     document.getElementById('overlay-l4-end').classList.add('hidden');
     running = false;
+    if (window.H3D) window.H3D.release();        // Level 5 is drawn the flat way
     stopAmbient();
     window.removeEventListener('keydown', keydown);
     window.removeEventListener('keyup', keyup);
@@ -1361,6 +1410,7 @@
 
   function stopLevel4() {
     running = false;
+    if (window.H3D) window.H3D.release();
     try { window.removeEventListener('keydown', keydown); } catch (e) {}
     try { window.removeEventListener('keyup', keyup); } catch (e) {}
     try { window.removeEventListener('blur', blur); } catch (e) {}

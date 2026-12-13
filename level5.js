@@ -744,7 +744,7 @@
 
   // EARTH crystal (Elemental Hand): mossy stone tucked in the corridor by Cell 1.
   // Only active if the player has the Grabpack but doesn't yet own Earth.
-  function drawL5Earth() {
+  function drawL5Earth(rulesOnly) {
     if (!(window.HorridorsWallet && window.HorridorsWallet.hasGrabpack())) return;
     if (window.HorridorsWallet.hasElement('earth')) return;
     if (!window._l5Earth) {
@@ -755,7 +755,7 @@
           setTimeout(() => {
             if (state && typeof state === 'object') {
               state.speakerLine = '🌱 A mossy glow flickers just to your RIGHT — Earth crystal.';
-              state.speakerT = 3200;
+              state.speakerT = 3.2;      // seconds
             }
           }, 1400);
         } catch(e) {}
@@ -771,10 +771,11 @@
       // speak via state helper if available
       if (state && typeof state === 'object') {
         state.speakerLine = '🌱 EARTH crystal! Your Grabpack feels rooted now.';
-        state.speakerT = 3000;
+        state.speakerT = 3.0;        // seconds
       }
       return;
     }
+    if (rulesOnly) return;           // the 3D view draws the crystal itself
     const t = performance.now() / 1000;
     const cx = it.x + it.w/2;
     const cy = it.y + it.h/2 + Math.sin(t * 2) * 2;
@@ -805,7 +806,7 @@
   }
 
   // Chester pickup-collectible: hidden gem L5
-  function drawL5Gem() {
+  function drawL5Gem(rulesOnly) {
     // Only if not collected
     if (window.HorridorsStory && window.HorridorsStory.hasGem('l5_badge')) return;
     if (!window._l5Gem) {
@@ -820,6 +821,7 @@
       if (window.HorridorsStory) window.HorridorsStory.unlockGem('l5_badge');
     }
     if (it.collected) return;
+    if (rulesOnly) return;           // the 3D view draws the gem itself
     const t = performance.now() / 1000;
     const cx = it.x + it.w/2;
     const cy = it.y + it.h/2 + Math.sin(t * 2) * 2;
@@ -844,26 +846,58 @@
     ctx.restore();
   }
 
+  // Where the page's own buttons sit (coins, gems, Clues, Tasks), measured in picture units,
+  // so the words painted here never hide underneath them.
+  const hudClear = { t: -1e9, top: 34, bottom: VIEW_H - 14 };
+  function measureHudClear() {
+    const now = performance.now();
+    if (now - hudClear.t < 400) return hudClear;
+    hudClear.t = now;
+    let top = 34, bottom = VIEW_H - 14;
+    try {
+      const cr = canvas.getBoundingClientRect();
+      if (cr.width > 0 && cr.height > 0) {
+        const k = VIEW_H / cr.height;
+        for (const id of ['hud-coins', 'btn-gems', 'btn-notes', 'btn-tasks']) {
+          const el = document.getElementById(id); if (!el) continue;
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height) continue;
+          if (r.left - cr.left > cr.width * 0.6 || r.right < cr.left) continue;
+          const t = (r.top - cr.top) * k, b = (r.bottom - cr.top) * k;
+          if (b < VIEW_H * 0.45) top = Math.max(top, b + 8);
+          else if (t > VIEW_H * 0.45) bottom = Math.min(bottom, t - 8);
+        }
+      }
+    } catch (e) { /* keep the usual places */ }
+    hudClear.top = Math.min(top, VIEW_H * 0.4);
+    hudClear.bottom = Math.max(bottom, VIEW_H * 0.6);
+    return hudClear;
+  }
+
   function drawHUD() {
+    const clear = measureHudClear();
     ctx.save();
     ctx.resetTransform && ctx.resetTransform();
-    // Title strip
+    // Title strip: the name and the stage sit in the middle, clear of the coin and gem counters
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.fillRect(0, 0, VIEW_W, 30);
-    ctx.fillStyle = '#ffd84a';
     ctx.font = '700 13px system-ui, sans-serif';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('LEVEL 5 — THE NAUGHTY ROOM', 10, 15);
-    // Stage counter
+    ctx.textBaseline = 'middle';
+    const nameTxt = 'LEVEL 5: THE NAUGHTY ROOM';
+    const stageTxt = `Stage ${Math.min(state.stage + 1, state.patternLen.length)} / ${state.patternLen.length}`;
+    const nameW = ctx.measureText(nameTxt).width, gapW = 18, stageW = ctx.measureText(stageTxt).width;
+    let tx0 = VIEW_W / 2 - (nameW + gapW + stageW) / 2;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffd84a';
+    ctx.fillText(nameTxt, tx0, 15);
     ctx.fillStyle = '#fff';
-    ctx.textAlign = 'right';
-    ctx.fillText(`Stage ${Math.min(state.stage + 1, state.patternLen.length)} / ${state.patternLen.length}`, VIEW_W - 10, 15);
+    ctx.fillText(stageTxt, tx0 + nameW + gapW, 15);
     // Speaker line
     if (state.speakerLine && state.speakerT > 0) {
       const line = state.speakerLine;
       const w = Math.min(VIEW_W - 60, 700);
       const x = (VIEW_W - w) / 2;
-      const y = VIEW_H - 70;
+      const y = Math.min(VIEW_H - 70, clear.bottom - 48);
       ctx.fillStyle = 'rgba(0,0,0,0.78)';
       ctx.fillRect(x, y, w, 48);
       ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 2;
@@ -873,27 +907,38 @@
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(line, VIEW_W/2, y + 24);
     }
-    // Signal watcher hint
+    // Signal watcher hint, on a dark strip so it can be read over any background
+    let hintTxt = '', hintCol = 'rgba(255,255,255,0.92)', hintFont = '600 12px system-ui';
     if (state.showingPattern) {
-      ctx.fillStyle = 'rgba(255, 216, 74, 0.92)';
-      ctx.font = '700 12px system-ui';
-      ctx.textAlign = 'center';
-      ctx.fillText('👀 Thistle is signalling — watch the glowing colour/letter!', VIEW_W/2, 54);
+      hintTxt = '👀 Thistle is signalling — watch the glowing colour/letter!';
+      hintCol = 'rgba(255, 216, 74, 0.96)'; hintFont = '700 12px system-ui';
     } else if (!state.thistleFreed && !cutscene.active) {
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      ctx.font = '600 12px system-ui';
-      ctx.textAlign = 'center';
-      const remaining = state.pattern.length - state.playerSeq.length;
-      if (state.pattern.length === 0) {
-        ctx.fillText(_kl('Walk near Thistle\'s cell to begin — press E on switches A / B / C.'), VIEW_W/2, 54);
-      } else {
-        ctx.fillText(_kl(`Your turn: copy the pattern. Press E on the switches (${state.playerSeq.length}/${state.pattern.length})`), VIEW_W/2, 54);
-      }
+      if (state.pattern.length === 0) hintTxt = _kl('Walk near Thistle\'s cell to begin — press E on switches A / B / C.');
+      else hintTxt = _kl(`Your turn: copy the pattern. Press E on the switches (${state.playerSeq.length}/${state.pattern.length})`);
+    }
+    if (hintTxt) {
+      ctx.font = hintFont;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const hw = ctx.measureText(hintTxt).width + 24, hy = clear.top;
+      ctx.fillStyle = 'rgba(8,4,16,0.7)';
+      ctx.fillRect(VIEW_W / 2 - hw / 2, hy, hw, 24);
+      ctx.fillStyle = hintCol;
+      ctx.fillText(hintTxt, VIEW_W / 2, hy + 12);
     }
     ctx.restore();
   }
 
+  // Everything the 3D view needs to draw this level. The game rules above stay exactly as they are.
+  const L5_3D = { W: WORLD_W, H: WORLD_H, CORRIDOR, CELLS, SWITCHES, THISTLE, EXIT, obstacles, coins, player, state };
+
   function render() {
+    if (window.H3D && window.H3D.frame('l5', L5_3D)) {
+      ctx.clearRect(0, 0, VIEW_W, VIEW_H);     // the flat canvas stays on top, see-through, for the words
+      drawL5Gem(true);                         // picking these two up is worked out where they are drawn
+      drawL5Earth(true);
+      drawHUD();
+      return;
+    }
     ctx.fillStyle = '#0a0612';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     ctx.save();
@@ -967,6 +1012,7 @@
 
   // ---------- Start / Stop ----------
   function resetL5State() {
+    state.run = (state.run || 0) + 1;          // tells the 3D view that the level has started again
     state.scene = 'play';
     state.stage = 0;
     state.pattern = [];
@@ -984,6 +1030,8 @@
   }
 
   function start() {
+    // Make sure the page is tagged as Level 5 (arriving from Level 4's "Continue" used to leave Level 4's tag in place)
+    try { if (typeof __setActiveLevelClass === 'function') __setActiveLevelClass(5); } catch (e) { /* cosmetic only */ }
     // Hide other levels' overlays
     const toHide = [
       'overlay-title','overlay-end','overlay-caught','overlay-notes',
@@ -1050,6 +1098,7 @@
   document.getElementById('btn-l5-next')?.addEventListener('click', () => {
     document.getElementById('overlay-l5-end').classList.add('hidden');
     running = false;
+    if (window.H3D) window.H3D.release();        // let go of this level's 3D room; Level 6 builds its own
     stopAmbient();
     window.removeEventListener('keydown', keydown);
     window.removeEventListener('keyup', keyup);
@@ -1082,10 +1131,16 @@
     isRunning: () => running,
     stop: () => {
       running = false; stopAmbient();
+      if (window.H3D) window.H3D.release();
       window.removeEventListener('keydown', keydown);
       window.removeEventListener('keyup', keyup);
       window.removeEventListener('blur', blur);
     },
+  };
+  window.__level5 = {
+    state, player, coins, obstacles,
+    teleport: (x, y) => { player.x = x; player.y = y; },
+    pressSwitch, freeThistle, rollPattern, startShowing,
   };
   console.log('[Level 5] Loaded. Call window.__startLevel5() to begin.');
 })();

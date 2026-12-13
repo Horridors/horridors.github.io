@@ -29,6 +29,7 @@
     motherFreed: false,
     cageBroken: 0, // 0..3 hits to open
     victory: false,
+    run: 0,       // goes up each time the fight is set up again (the 3D view rebuilds the pit when it changes)
     objectives: [
       { id: 'fight',  text: 'Defeat every Horridor in the arena', done: false },
       { id: 'cage',   text: 'Break open Mum\'s cage (E ×3)',      done: false },
@@ -764,6 +765,7 @@
       }
     }
 
+    refreshTasks();
     justPressed.clear();
 
     // Camera centered on player
@@ -814,6 +816,36 @@
       speak('"Chester. Oh, Chester, my brave boy."', 2400);
       sfx('win');
     }, 4600);
+  }
+
+  // ---------- Tasks panel + touch button words ----------
+  const isTouch = () => document.body.classList.contains('has-touch');
+  function l8DoneIds() {
+    const done = new Set();
+    for (const o of state.objectives) if (o.done) done.add(o.id);
+    return done;
+  }
+  function registerTasks() {
+    if (!window.HorridorsTasks) return;
+    window.HorridorsTasks.setLevel('l8', 'Level 8: The Final Match', [
+      { id: 'fight',  label: 'Knock down every Horridor' },
+      { id: 'cage',   label: "Break open Mum's cage" },
+      { id: 'mother', label: 'Free Mum' },
+    ], l8DoneIds);
+  }
+  let tasksSig = '';
+  function refreshTasks() {
+    const sig = state.objectives.map(o => o.done ? '1' : '0').join('');
+    if (sig === tasksSig) return;
+    tasksSig = sig;
+    if (window.HorridorsTasks) window.HorridorsTasks.refresh('l8', l8DoneIds);
+  }
+  // On a touch screen the two round buttons say what they do in this fight, and go back to normal afterwards
+  function setTouchWords(a, b) {
+    try {
+      const sa = document.querySelector('.touch-btn.action.a .btn-sub'); if (sa) sa.textContent = a;
+      const sb = document.querySelector('.touch-btn.action.b .btn-sub'); if (sb) sb.textContent = b;
+    } catch (e) { /* cosmetic only */ }
   }
 
   // ---------- Render ----------
@@ -1010,65 +1042,109 @@
     }
   }
 
+  // Where the page's own buttons sit (coins, gems, Clues, Tasks), measured in picture units,
+  // so the words painted here never hide underneath them.
+  const hudClear = { t: -1e9, top: 34, bottom: VIEW_H - 14 };
+  function measureHudClear() {
+    const now = performance.now();
+    if (now - hudClear.t < 400) return hudClear;
+    hudClear.t = now;
+    let top = 34, bottom = VIEW_H - 14;
+    try {
+      const cr = canvas.getBoundingClientRect();
+      if (cr.width > 0 && cr.height > 0) {
+        const k = VIEW_H / cr.height;
+        for (const id of ['hud-coins', 'btn-gems', 'btn-notes', 'btn-tasks']) {
+          const el = document.getElementById(id); if (!el) continue;
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height) continue;
+          if (r.left - cr.left > cr.width * 0.6 || r.right < cr.left) continue;
+          const t = (r.top - cr.top) * k, b = (r.bottom - cr.top) * k;
+          if (b < VIEW_H * 0.45) top = Math.max(top, b + 8);
+          else if (t > VIEW_H * 0.45) bottom = Math.min(bottom, t - 8);
+        }
+      }
+    } catch (e) { /* keep the usual places */ }
+    hudClear.top = Math.min(top, VIEW_H * 0.4);
+    hudClear.bottom = Math.max(bottom, VIEW_H * 0.6);
+    return hudClear;
+  }
+  function horridorsLeft() {
+    return enemies.filter(e => !e.dead).length + Math.max(0, WAVE_QUEUE.length - waveIdx);
+  }
+
   function drawHUD() {
+    const clear = measureHudClear();
+    const in3d = document.body.classList.contains('h3d-on');
     ctx.save();
-    // Top bar
+    ctx.resetTransform && ctx.resetTransform();
+    // Title strip: name, how many Horridors are left and the hearts sit together in the middle,
+    // clear of the coin counter and the fullscreen button
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    ctx.fillRect(0, 0, VIEW_W, 46);
-    // Hearts (HP)
+    ctx.fillRect(0, 0, VIEW_W, 30);
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    const totalLeft = horridorsLeft();
+    const nameTxt = 'LEVEL 8: THE FINAL MATCH';
+    const leftTxt = totalLeft > 0 ? `Horridors left: ${totalLeft}` : (state.motherFreed ? 'Mum is free' : 'All down');
+    const nameW = ctx.measureText(nameTxt).width, gapW = 18, leftW = ctx.measureText(leftTxt).width, heartsW = state.maxHp * 20;
+    const tx0 = VIEW_W / 2 - (nameW + gapW + leftW + gapW + heartsW) / 2;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ff6a8a';
+    ctx.fillText(nameTxt, tx0, 15);
+    ctx.fillStyle = totalLeft > 0 ? '#fff' : '#8dc16b';
+    ctx.fillText(leftTxt, tx0 + nameW + gapW, 15);
     for (let i = 0; i < state.maxHp; i++) {
-      const hx = 16 + i * 30;
-      const filled = i < state.hp;
-      ctx.fillStyle = filled ? '#e34d6f' : 'rgba(255,255,255,0.15)';
-      drawHeart(hx, 14, 10);
+      ctx.fillStyle = i < state.hp ? '#ff6a9a' : '#3a2230';
+      ctx.beginPath();
+      const hx = tx0 + nameW + gapW + leftW + gapW + 10 + i * 20, hy = 11;
+      ctx.moveTo(hx, hy + 4);
+      ctx.bezierCurveTo(hx - 9, hy - 6, hx - 13, hy + 4, hx, hy + 10);
+      ctx.bezierCurveTo(hx + 13, hy + 4, hx + 9, hy - 6, hx, hy + 4);
+      ctx.fill();
     }
-    // Objectives (right side)
-    ctx.font = '600 12px system-ui'; ctx.textAlign = 'right';
-    let oy = 14;
-    for (const o of state.objectives) {
-      ctx.fillStyle = o.done ? '#8dc16b' : '#f2e6d0';
-      ctx.fillText((o.done ? '✓ ' : '• ') + o.text, VIEW_W - 12, oy);
-      oy += 14;
+    // What to do now, and which element the next blast will be, on a dark strip under the counters
+    if (state.scene === 'play' && !state.motherFreed) {
+      const nextEl = GRABPACK_ELEMENTS[player.elemIdx];
+      const touch = isTouch();
+      let goal;
+      if (totalLeft > 0) goal = touch ? 'GOAL: knock down every Horridor  (A = punch, B = blast)' : 'GOAL: knock down every Horridor  (E = punch, Space = blast)';
+      else goal = `GOAL: go to Mum's cage and ${touch ? 'tap A' : 'press E'}  (${state.cageBroken} / 3)`;
+      const blast = totalLeft > 0 ? `NEXT BLAST: ${nextEl.glyph} ${nextEl.name}` : '';
+      ctx.font = '800 13px system-ui';
+      ctx.textBaseline = 'middle';
+      const gw = ctx.measureText(goal).width, bw = blast ? ctx.measureText(blast).width : 0, sep = blast ? 26 : 0;
+      const hw = gw + sep + bw + 24, hy = clear.top, x0 = VIEW_W / 2 - hw / 2;
+      ctx.fillStyle = 'rgba(8,4,16,0.72)';
+      ctx.fillRect(x0, hy, hw, 24);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = totalLeft > 0 ? '#ffd0d8' : '#ffd84a';
+      ctx.fillText(goal, x0 + 12, hy + 12);
+      if (blast) {
+        ctx.fillStyle = nextEl.color;
+        ctx.fillText(blast, x0 + 12 + gw + sep, hy + 12);
+        // the blast is getting ready again: a thin bar under its name
+        if (player.blastCd > 0) {
+          ctx.fillStyle = 'rgba(255,255,255,0.35)';
+          ctx.fillRect(x0 + 12 + gw + sep, hy + 21, bw * Math.max(0, Math.min(1, player.blastCd / 0.55)), 2);
+        }
+      }
     }
-    // Count of enemies left — alive now + still waiting to spawn
-    const alive = enemies.filter(e => !e.dead).length;
-    const pending = Math.max(0, WAVE_QUEUE.length - waveIdx);
-    const totalLeft = alive + pending;
-    ctx.fillStyle = totalLeft > 0 ? '#e34d6f' : '#8dc16b';
-    ctx.font = '800 14px system-ui'; ctx.textAlign = 'left';
-    ctx.fillText(`Horridors remaining: ${totalLeft}`, 180, 26);
-    // Grabpack next-element chip (shown bottom-left)
-    const nextEl = GRABPACK_ELEMENTS[player.elemIdx];
-    const chipX = 16, chipY = VIEW_H - 44, chipW = 150, chipH = 32;
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillRect(chipX, chipY, chipW, chipH);
-    ctx.strokeStyle = nextEl.color; ctx.lineWidth = 2;
-    ctx.strokeRect(chipX + 0.5, chipY + 0.5, chipW - 1, chipH - 1);
-    ctx.fillStyle = nextEl.color;
-    ctx.font = '800 16px system-ui'; ctx.textAlign = 'left';
-    ctx.fillText(nextEl.glyph + ' ' + nextEl.name, chipX + 8, chipY + 21);
-    // Cooldown bar
-    if (player.blastCd > 0) {
-      const cdFrac = Math.max(0, player.blastCd / 0.55);
-      ctx.fillStyle = 'rgba(255,255,255,0.25)';
-      ctx.fillRect(chipX, chipY + chipH - 3, chipW * cdFrac, 3);
-    }
-    // Controls hint
-    ctx.font = '500 11px system-ui'; ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    ctx.textAlign = 'right';
-    ctx.fillText('WASD · A/E = punch · B/Space = element blast', VIEW_W - 16, oy + 6);
-    // Speaker line
+    // Speaker line, above the Clues and Tasks buttons
     if (state.speakerLine && state.speakerT > 0) {
+      const w = Math.min(VIEW_W - 60, 720);
+      const x = (VIEW_W - w) / 2, y = Math.min(VIEW_H - 70, clear.bottom - 48);
       ctx.fillStyle = 'rgba(20,10,30,0.85)';
-      ctx.fillRect(VIEW_W/2 - 260, VIEW_H - 60, 520, 44);
+      ctx.fillRect(x, y, w, 48);
       ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 2;
-      ctx.strokeRect(VIEW_W/2 - 260 + 0.5, VIEW_H - 60 + 0.5, 519, 43);
+      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, 47);
       ctx.fillStyle = '#ffd84a';
-      ctx.font = '700 14px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText(state.speakerLine, VIEW_W/2, VIEW_H - 32);
+      ctx.font = '700 14px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(state.speakerLine, VIEW_W / 2, y + 24);
     }
     if (state.screenFlash > 0) {
-      ctx.fillStyle = `rgba(255, 220, 120, ${Math.min(0.4, state.screenFlash)})`;
+      // in 3D a hit already shows as a burst and a little shake, so the whole-screen flash is kept gentle
+      ctx.fillStyle = `rgba(255, 220, 120, ${Math.min(in3d ? 0.12 : 0.4, state.screenFlash)})`;
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     }
     ctx.restore();
@@ -1084,7 +1160,16 @@
     ctx.closePath(); ctx.fill();
   }
 
+  // Everything the 3D view needs to draw the pit (see h3d-levels.js, LV.l8)
+  const L8_3D = { W: WORLD_W, H: WORLD_H, ARENA, ENEMY_DEFS, ENEMY_CHAR, ELEMENTS: GRABPACK_ELEMENTS, enemies, projectiles, player, thistle, inkybin, cage, mother, state, left: horridorsLeft };
+
   function render() {
+    if (window.H3D && window.H3D.frame('l8', L8_3D)) {
+      // The pit is drawn in 3D underneath; this canvas only carries the words on top
+      ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+      drawHUD();
+      return;
+    }
     ctx.fillStyle = '#080410';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     ctx.save();
@@ -1143,6 +1228,7 @@
 
   function resetL8State() {
     state.scene = 'play';
+    state.run = (state.run || 0) + 1;
     state.hp = state.maxHp; state.hitCd = 0;
     state.speakerLine = null; state.speakerT = 0;
     state.motherFreed = false; state.cageBroken = 0;
@@ -1174,6 +1260,7 @@
     for (const id of toHide) document.getElementById(id)?.classList.add('hidden');
     const hud = document.getElementById('hud'); if (hud) hud.classList.add('hidden');
     const btnGems = document.getElementById('btn-gems'); if (btnGems) btnGems.style.display = 'none';
+    try { if (typeof __setActiveLevelClass === 'function') __setActiveLevelClass(8); } catch (e) { /* cosmetic only */ }
     showCutscene();
   }
 
@@ -1182,6 +1269,8 @@
     if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
     startAmbient();
     resetL8State();
+    tasksSig = ''; registerTasks();
+    setTouchWords('Punch', 'Blast');
     if (!running) {
       running = true;
       window.addEventListener('keydown', keydown);
@@ -1202,6 +1291,8 @@
   document.getElementById('btn-l8-credits')?.addEventListener('click', () => {
     document.getElementById('overlay-l8-end').classList.add('hidden');
     running = false; stopAmbient();
+    setTouchWords('Use', 'Jump');
+    if (window.H3D) window.H3D.release();        // the credits are drawn the flat way
     window.removeEventListener('keydown', keydown);
     window.removeEventListener('keyup', keyup);
     window.removeEventListener('blur', blur);
@@ -1244,10 +1335,22 @@
     isRunning: () => running,
     stop: () => {
       running = false; stopAmbient();
+      setTouchWords('Use', 'Jump');
+      if (window.H3D) window.H3D.release();
       window.removeEventListener('keydown', keydown);
       window.removeEventListener('keyup', keyup);
       window.removeEventListener('blur', blur);
     },
+  };
+  // Handle for automated checks (same idea as the other levels)
+  window.__level8 = {
+    state, player, thistle, inkybin, enemies, projectiles, cage, mother, WAVE_QUEUE,
+    teleport: (x, y) => { player.x = x; player.y = y; thistle.x = x - 30; thistle.y = y + 4; inkybin.x = x - 44; inkybin.y = y + 18; },
+    press: (k) => { justPressed.add(String(k)); },
+    waves: () => ({ idx: waveIdx, total: WAVE_QUEUE.length, left: horridorsLeft() }),
+    spawnAll: () => { while (waveIdx < WAVE_QUEUE.length) { const n = WAVE_QUEUE[waveIdx++]; enemies.push(makeEnemy(n.kind, n.x, n.y)); } },
+    killAll: () => { for (const e of enemies) if (!e.dead) { e.hp = 0; killEnemy(e); } },
+    hurt: (n) => damagePlayer(n == null ? 1 : n),
   };
   console.log('[Level 8] Loaded. Call window.__startLevel8() to begin.');
 })();

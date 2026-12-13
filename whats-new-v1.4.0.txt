@@ -1,0 +1,5 @@
+New: Levels 4, 5, 6, 7 and 8 are now in 3D, so all of Chapter 1 is 3D. Older phones and tablets get the flat version automatically.
+New: every room has its own scenery, from Socky Shok's arcade to Blacky Pants' boiler room and the torch-lit pit of The Final Match.
+New: Mum's cage in Level 8 bends and breaks open as you bash it.
+Fixed: level titles, hearts and goals sit in the middle of the screen instead of hiding under the coin counter.
+Fixed: the touch buttons in Level 8 now say Punch and Blast.

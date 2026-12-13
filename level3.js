@@ -1422,6 +1422,32 @@
   }
 
   // ---------- HUD ----------
+  // How far down the page's own top-left buttons reach (coins, gems, and Clues and Tasks on a touch
+  // screen), in picture units, so the hint painted here never hides underneath them.
+  const hudClear = { t: -1e9, top: 14 };
+  function hudClearTop() {
+    const now = performance.now();
+    if (now - hudClear.t < 400) return hudClear.top;
+    hudClear.t = now;
+    let top = 14;
+    try {
+      const cr = canvas.getBoundingClientRect();
+      if (cr.width > 0 && cr.height > 0) {
+        const k = VIEW_H / cr.height;
+        for (const id of ['hud-coins', 'btn-gems', 'btn-notes', 'btn-tasks']) {
+          const el = document.getElementById(id); if (!el) continue;
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height) continue;
+          if (r.left - cr.left > cr.width * 0.45 || r.right < cr.left) continue;
+          const b = (r.bottom - cr.top) * k;
+          if (b < VIEW_H * 0.45) top = Math.max(top, b + 8);
+        }
+      }
+    } catch (e) { /* keep the usual place */ }
+    hudClear.top = Math.min(top, VIEW_H * 0.4);
+    return hudClear.top;
+  }
+
   function drawHUD() {
     // Subtitle
     if (state.speakerLine) {
@@ -1462,7 +1488,7 @@
       const m = ctx.measureText(hint);
       const pad = 10;
       const w = m.width + pad*2, h = 26;
-      const x = 14, y = 14;
+      const x = 14, y = hudClearTop();
       ctx.fillStyle = 'rgba(20,8,8,0.78)';
       ctx.fillRect(x, y, w, h);
       ctx.strokeStyle = 'rgba(255,140,90,0.45)';
@@ -1929,6 +1955,7 @@
   document.getElementById('btn-l3-next')?.addEventListener('click', () => {
     document.getElementById('overlay-l3-end').classList.add('hidden');
     running = false;
+    if (window.H3D) window.H3D.release();        // Level 4 switches its own 3D picture on when it starts
     stopAmbient();
     window.removeEventListener('keydown', keydown);
     window.removeEventListener('keyup', keyup);

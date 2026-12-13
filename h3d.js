@@ -444,7 +444,7 @@
       const comp = new Int32Array(nx * ny).fill(-1); const comps = [];
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
         const k0 = j * nx + i; if (cls[k0] !== 2 || comp[k0] >= 0) continue;
-        const id = comps.length, c = { id, minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity, k: 1, sides: makeBatch(), caps: makeBatch() };
+        const id = comps.length, c = { id, minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity, k: 1, sides: makeBatch(), caps: makeBatch(), boxes: [] };
         comps.push(c); comp[k0] = id; const st = [i, j];
         while (st.length) {
           const jj = st.pop(), ii = st.pop();
@@ -466,6 +466,7 @@
         const x0 = xs[i] * M, x1 = xs[i1 + 1] * M, z0 = ys[j] * M, z1 = ys[j1 + 1] * M;
         const sb = key === 1 ? sides : comps[key - 2].sides, cb = key === 1 ? caps : comps[key - 2].caps;
         pushBox(sb, (x0 + x1) / 2, wallH / 2, (z0 + z1) / 2, x1 - x0, wallH, z1 - z0, '#ffffff', null, capColor, cb);
+        if (key !== 1) comps[key - 2].boxes.push([xs[i], ys[j], xs[i1 + 1], ys[j1 + 1]]);     // kept for levels that sink walls piece by piece (h.sinkBoxes)
       }
       // low wall along the south edge of the floor (so the camera can always see in)
       const rng = mulberry32(hashStr(h.id) + 5);
@@ -1278,8 +1279,9 @@
       const group = new THREE.Group();
       const h = {
         id, L, adapter, group, THREE, M, touchMode,
+        get aspect() { return camera.aspect; },          // width over height of the picture (a level that fits a whole room on screen needs it)
         rng: mulberry32(hashStr(id) + 1), chars: [], items: [], doors: [], lamps: [], dividers: [], waters: [], beams: [], propBatch: makeBatch(),
-        focusX: 0, focusZ: 0, tint: null, rooms: null, dropDepth: 280, nearDepth: 0, torch: 1, time: 0, dark: 1,
+        focusX: 0, focusZ: 0, tint: null, rooms: null, sinkBoxes: false, dropDepth: 280, nearDepth: 0, torch: 1, time: 0, dark: 1,
         // building tools for the level files
         world: (spec) => buildWorld(h, spec),
         prop: (kind, rect, o) => addProp(h, kind, rect, o),
@@ -1322,6 +1324,8 @@
       const fpx = h.focusX / M, fpy = h.focusZ / M, maxSink = h.wallH - LOW_H;
       for (const c of h.dividers) {
         let behind = fpx >= c.minX - 40 && fpx <= c.maxX + 40 && fpy <= c.minY + 4 && fpy >= c.minY - h.dropDepth;
+        // a level whose walls join up into odd shapes can ask for this instead: the wall drops when Chester is north of any piece of it
+        if (h.sinkBoxes) behind = c.boxes.some((b) => fpx >= b[0] - 40 && fpx <= b[2] + 40 && fpy <= b[1] + 4 && fpy >= b[1] - h.dropDepth);
         // a level can name its rooms: then the whole front wall of the room Chester is in drops together
         if (h.rooms) {
           // (a level can also ask for short walls close in front of Chester to drop: h.nearDepth, in flat-game pixels)
@@ -1367,7 +1371,10 @@
       const k = camSnap || Math.hypot(tx - camTarget.x, tz - camTarget.z) > 9 ? 1 : 1 - Math.exp(-9 * dt);
       camTarget.x += (tx - camTarget.x) * k; camTarget.z += (tz - camTarget.z) * k;
       camSnap = false;
-      camera.position.set(camTarget.x + CAM_OFFSET.x, CAM_OFFSET.y, camTarget.z + CAM_OFFSET.z);
+      const cs = h.camScale || 1;          // a level can ask for the camera to stand further back (big open rooms); 1 is the usual distance
+      const fs = h.fogScale || 1;          // ...and for the mist to start further away to match
+      if (scene.fog.near !== 28 * fs) { scene.fog.near = 28 * fs; scene.fog.far = 52 * fs; }
+      camera.position.set(camTarget.x + CAM_OFFSET.x * cs, CAM_OFFSET.y * cs, camTarget.z + CAM_OFFSET.z * cs);
       camLook.set(camTarget.x, 0.9, camTarget.z);
       if (camShake > 0.001) {
         camera.position.x += (Math.random() - 0.5) * camShake; camera.position.y += (Math.random() - 0.5) * camShake;
