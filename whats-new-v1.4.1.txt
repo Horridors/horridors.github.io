@@ -1,0 +1,4 @@
+New in Chapter 2: play Level 1 in first person. Pick "First person" on the start screen or the pause screen. "From above" is still there and is still the default.
+New: on phones and tablets, first person has two sticks. The left stick walks, the right stick looks around, and B is tap to run.
+New: a small map, a walkie-talkie in Chester's hand and a green light at the way out help you find your way in first person.
+Fixed: the start screen fits on a phone held sideways.

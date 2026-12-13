@@ -1,6 +1,6 @@
 // Horridors — Service Worker (offline cache)
 // Cache-first strategy for static assets. Bump CACHE_VERSION on any meaningful change.
-const CACHE_VERSION = 'horridors-v43-1.4.0';
+const CACHE_VERSION = 'horridors-v44-1.4.1';
 const ASSETS = [
   './',
   './index.html',
