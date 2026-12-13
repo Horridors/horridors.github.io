@@ -291,6 +291,16 @@ for (const room of Object.values(ROOMS)) {
   room.doorY = ROOM_BOT;
 }
 
+// v1.3.0 (3D): seal the hidden strip between each room's bottom wall and the
+// corridor's top wall. It used to be an unseen walkable gap (drawn as black void)
+// that could be entered sideways from the little doorway in front of each door.
+// Only the doorway itself (80 wide) stays open.
+for (const room of Object.values(ROOMS)) {
+  const sealY = ROOM_BOT + 12, sealH = (CORR_TOP - 12) - sealY;
+  addWall(room.x, sealY, (room.doorX - 40) - room.x, sealH);
+  addWall(room.doorX + 40, sealY, (room.x + room.w) - (room.doorX + 40), sealH);
+}
+
 // Treasure room beyond scanner (small, off the right edge of corridor)
 const TREASURE = { x: 2260, y: CORR_TOP - 60, w: 140, h: 300 };
 addWall(TREASURE.x + TREASURE.w, TREASURE.y, 12, TREASURE.h); // right wall (closed)
@@ -1129,6 +1139,7 @@ function caught(by) {
   state.caughtBy = by;
   endChase();
   document.getElementById('caught-whisper').textContent = by === 'hollow' ? '"Quietly."' : '"Found you."';
+  document.getElementById('overlay-caught').classList.remove('one-eye');   // Grinpatch and Hollow have two eyes
   document.getElementById('overlay-caught').classList.remove('hidden');
   sfx('scream');
 }
@@ -1527,6 +1538,13 @@ window.__returnToTitle = function returnToTitle() {
 window.addEventListener('keydown', (e) => {
   const k = (e.key || '').toLowerCase();
   if (k !== 'escape') return;
+  // Level 3 puzzles (the mirror and the exit keypad): Escape backs away from the puzzle,
+  // as its button says. Level 3 closes the puzzle itself, so do not also quit to the title.
+  if (e.defaultPrevented) return;
+  for (const id of ['overlay-mirror', 'overlay-code']) {
+    const o = document.getElementById(id);
+    if (o && !o.classList.contains('hidden')) return;
+  }
   // Only trigger when actually playing (title visible means we're already there)
   const title = document.getElementById('overlay-title');
   if (title && !title.classList.contains('hidden')) return;
@@ -1613,6 +1631,7 @@ requestAnimationFrame(loop);
 window.__horridorsL1 = {
   stop() {
     l1Running = false;
+    if (window.H3D) window.H3D.release();
     endChase();
     if (ambientNodes) {
       try { ambientNodes.stop && ambientNodes.stop(); } catch(e) {}
@@ -1703,7 +1722,16 @@ function update(dt) {
 // ---------- Rendering ----------
 const TILE = 32;
 
+// v1.3.0: everything the 3D picture needs to know about Level 1 (read-only for the 3D side).
+const L1_3D = {
+  W: WORLD_W, H: WORLD_H, walls, scannerWall, doors, doorRect, doorPalette: _doorPalette,
+  furniture, items, player, monster, hollow, state, ROOMS, TREASURE,
+  CORR: { top: CORR_TOP, bot: CORR_BOT, left: CORR_LEFT, right: CORR_RIGHT }, ROOM_TOP, ROOM_BOT,
+};
+
 function render() {
+  // v1.3.0: draw the level in 3D when it is available. Falls through to the flat drawing if not.
+  if (window.H3D && window.H3D.frame('l1', L1_3D)) return;
   // Clear
   ctx.fillStyle = '#06060a';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);

@@ -263,6 +263,7 @@
   // ---------- Build world ----------
   function buildWorld() {
     obstacles.length = 0; furniture.length = 0; items.length = 0;
+    obstacles._run = (obstacles._run || 0) + 1;   // tells the 3D view that the level has been laid out again
 
     // World perimeter
     addObs(-50, -50, WORLD_W + 100, 50);                 // top
@@ -324,6 +325,11 @@
     // SEAL the bottom "basement" gap: the area BELOW the corridor (y=1080 → WORLD_H)
     // was walkable empty space. Fill it so the player stays in the corridor.
     addObs(0, CORR.y2 + 20, WORLD_W, WORLD_H - (CORR.y2 + 20));
+
+    // SEAL the two ends of the corridor. Past the entrance on the left and past the exit door
+    // on the right there was empty dark space that Chester (and Ex Preshon) could wander into.
+    addObs(0, CORR.y1 - 20, CORR.x1 - 10, (CORR.y2 - CORR.y1) + 40);
+    addObs(exitDoor.x + exitDoor.w, CORR.y1 - 20, WORLD_W - (exitDoor.x + exitDoor.w), (CORR.y2 - CORR.y1) + 40);
 
     // Some collapsed-debris obstacles in the corridor (atmosphere)
     addObs(720,  CORR.y1 + 60, 50, 70);   // pile of rubble
@@ -703,6 +709,7 @@
     // Swap the whisper to match Ex Preshon
     const whisper = document.getElementById('caught-whisper');
     if (whisper) whisper.textContent = '"You blinked."';
+    document.getElementById('overlay-caught').classList.add('one-eye');      // Ex Preshon has one eye
     document.getElementById('overlay-caught').classList.remove('hidden');
   }
 
@@ -1716,7 +1723,16 @@
     ctx.restore();
   }
 
+  // Everything the 3D view needs to draw this level. The game rules above stay exactly as they are.
+  const L3_3D = { W: WORLD_W, H: WORLD_H, CORR, ROOMS, obstacles, furniture, items, coins, player, expression, state,
+    switches, fuseBox, exitDoor, mirrorEntry, codePanel };
+
   function render() {
+    if (window.H3D && window.H3D.frame('l3', L3_3D)) {
+      ctx.clearRect(0, 0, VIEW_W, VIEW_H);     // the flat canvas stays on top, see-through, for the words and boxes
+      drawHUD();
+      return;
+    }
     drawFloor();
     drawObstacles();
     drawSmashedBulbs();
@@ -1797,8 +1813,9 @@
       return;
     }
     if (e.key === 'Escape') {
-      if (!overlayMirror.classList.contains('hidden')) closeMirror();
-      if (!overlayCode.classList.contains('hidden')) closeCode();
+      // backing away from a puzzle must not also quit the level (see the top-level Escape handler in game.js)
+      if (!overlayMirror.classList.contains('hidden')) { closeMirror(); e.preventDefault(); }
+      if (!overlayCode.classList.contains('hidden')) { closeCode(); e.preventDefault(); }
     }
     // Enter on caught -> retry
     if (e.key === 'Enter' && state.scene === 'caught') {
@@ -1838,6 +1855,7 @@
 
   function stopLevel3() {
     running = false;
+    if (window.H3D) window.H3D.release();
     try { window.removeEventListener('keydown', keydown); } catch (e) {}
     try { window.removeEventListener('keyup', keyup); } catch (e) {}
     try { window.removeEventListener('blur', blur); } catch (e) {}

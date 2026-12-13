@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#07070b" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Horridors: Chapter 2</title>
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Creepster&family=Inter:wght@400;500;600;700;800&display=swap" />
+    <link rel="stylesheet" href="./chapter2.css?v=1" />
+  </head>
+  <body>
+    <canvas id="c2-canvas" aria-label="Horridors Chapter 2 game"></canvas>
+    <div id="c2-ui-root"></div>
+
+    <main id="c2-gate">
+      <form class="gate-card" id="c2-gate-form" autocomplete="off" novalidate>
+        <svg class="gate-lock" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 21v-6a10 10 0 0 1 20 0v6" fill="none" stroke="#ffd94a" stroke-width="4" stroke-linecap="round"/><rect x="8" y="21" width="32" height="22" rx="5" fill="#ffd94a"/><circle cx="24" cy="31" r="3.4" fill="#17130a"/><rect x="22.6" y="31" width="2.8" height="7" rx="1.2" fill="#17130a"/></svg>
+        <h1>Chapter 2</h1>
+        <h2>Top secret. Still being built.</h2>
+        <p>Type the secret code to get in.</p>
+        <label for="c2-code" style="position:absolute;left:-9999px">Secret code</label>
+        <input id="c2-code" name="code" type="text" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="32" placeholder="Secret code" />
+        <button class="gate-btn" id="c2-gate-btn" type="submit">Unlock</button>
+        <div id="c2-gate-msg" role="status" aria-live="polite"></div>
+        <a class="gate-link" href="./index.html">Back to Chapter 1</a>
+      </form>
+    </main>
+
+    <script src="./shared-audio.js"></script>
+    <script src="./shared-music.js"></script>
+    <script src="./shared-touch.js"></script>
+    <script src="./chapter2/l1.pack.js?v=5"></script>
+    <script src="./chapter2.js?v=3"></script>
+  </body>
+</html>

@@ -305,6 +305,7 @@
     addFurn('hub_gauge',    HUB.vx + 20,  HUB.vy + 120, 40, 60, 'gauge_yellow', { label: 'yellow pressure gauge', action: 'gaugeYellow' });
     addFurn('hub_board',    HUB.hx + 540, HUB.hy + 14, 140, 36, 'board',   { label: 'notice board' });
     addFurn('hub_barrel',   HUB.hx + 1500,HUB.hy + 14, 44, 44, 'barrel',   { label: 'drum', repeat: true });
+    walls._run = (walls._run || 0) + 1;   // tells the 3D picture the level has been laid out (again)
   }
   function addHorizWallBroken(x, y, w, gaps, thick) {
     // Sort gaps by x
@@ -623,6 +624,7 @@
     state.scene = 'caught';
     const cap = document.getElementById('caught-whisper');
     if (cap) cap.textContent = by === 'drip' ? '"drip… drip… found you."' : '"Found you."';
+    document.getElementById('overlay-caught').classList.remove('one-eye');   // Drip has two eyes
     document.getElementById('overlay-caught').classList.remove('hidden');
     sfx('bad');
   }
@@ -1198,7 +1200,7 @@
     }
 }
 
-  // ---------- Socky Shok (friendly teal helper NPC) ----------
+  // ---------- Socky Shok (friendly green helper NPC, picture from the locked design) ----------
   // V4: TEAL (not green), TALLER capsule body, NO EAR. Single lightning bolt on top,
   // stubby T-arms, tiny feet (NO socks), big white oval eyes with black pupils.
   function drawSocky() {
@@ -1924,7 +1926,17 @@
   }
 
   // ---------- Render ----------
+  // Everything the 3D picture needs to know about this level (read only: the rules stay in this file).
+  const L2_3D = { W: WORLD_W, H: WORLD_H, walls, furniture, items, coins, player, squidley, drip, state, ROOMS, HUB, EXIT };
   function render() {
+    // 3D picture underneath; this canvas only keeps the flashes and the on-screen display, see-through on top.
+    if (window.H3D && window.H3D.frame('l2', L2_3D)) {
+      ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+      drawZapFlash();
+      drawPickupFlash();
+      drawHUD();
+      return;
+    }
     drawFloors();
     drawWalls();
     for (const f of furniture) drawFurn(f);
@@ -2272,6 +2284,7 @@
     try { window.removeEventListener('blur', blur); } catch (e) {}
     try { keys.clear(); } catch (e) {}
     try { stopAmbient(); } catch (e) {}
+    if (window.H3D) window.H3D.release();
   }
 
   // Resume: pick up where the player left off — skip title + no state reset.

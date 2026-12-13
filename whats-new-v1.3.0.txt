@@ -1,0 +1,5 @@
+New: Levels 1, 2 and 3 are now in 3D. Older phones and tablets get the flat version automatically.
+New: every character in the game now matches Chester's final designs.
+New: a door to Chapter 2 on the title screen. You need the secret code to get in.
+Fixed: Escape on the Level 3 puzzles backs away from the puzzle instead of leaving the level.
+Fixed: the Tasks button no longer covers the torch box in Level 3.

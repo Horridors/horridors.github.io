@@ -719,6 +719,20 @@ body {
   left: calc(50% + 30px);
 }
 
+/* one-eyed Horridors (Ex Preshon, Exlena): a single bigger eye in the middle */
+.one-eye .caught-face .eye:nth-child(2) {
+  display: none;
+}
+.one-eye .caught-face .eye:nth-child(1) {
+  left: calc(50% - 39px);
+  top: 6px;
+  width: 70px;
+  height: 70px;
+}
+.one-eye .caught-face .eye::after {
+  inset: 16px;
+}
+
 .caught-face .eye::after {
   content: '';
   position: absolute;
@@ -815,6 +829,12 @@ body {
 #btn-notes { left: 2%; }
 #btn-tasks { left: calc(2% + 140px); }
 #btn-notes:hover, #btn-tasks:hover { background: var(--surface-2); }
+/* Level 3 paints its own code and torch boxes in the bottom-left corner of the picture,
+   so the Tasks button moves out of their way: above the sound button with a mouse and
+   keyboard, under the coin and gem counters on a touch screen. */
+body.level-3:not(.has-touch) #btn-tasks { left: auto; right: 2%; bottom: calc(2% + 50px); }
+body.level-3.has-touch #btn-tasks { bottom: auto; top: max(46px, 8%); }
+body.level-3.has-touch.portrait-native #btn-tasks { left: 2%; }
 
 .tasks-list {
   list-style: none;
@@ -3498,6 +3518,29 @@ body.has-touch #subtitle {
   justify-content: center;
 }
 
+/* Door to Chapter 2 (the page behind it asks for the secret code) */
+.title-chapter2-row {
+  margin-top: 8px;
+  display: flex;
+  justify-content: center;
+}
+.title-chapter2-link {
+  display: inline-block;
+  margin-top: 0;
+  text-decoration: none;
+  color: #ffd94a;
+  border-color: rgba(255, 217, 74, 0.55);
+}
+.title-chapter2-link:hover,
+.title-chapter2-link:focus-visible {
+  color: #fff3b0;
+  border-color: #ffd94a;
+}
+/* phones held upright: leave room so the button scrolls clear of the touch pad */
+body.has-touch.portrait-native .title-chapter2-row {
+  margin-bottom: 150px;
+}
+
 /* Leaderboard panel */
 .leaderboard-panel {
   width: min(560px, 92vw);
@@ -3648,4 +3691,38 @@ body.has-touch #subtitle {
   .leaderboard-panel { padding: 18px 16px 14px; }
   .leaderboard-title { font-size: 22px; }
   .lb-row { font-size: 12px; padding: 6px 10px; }
+}
+
+/* ============================================================
+   v1.3.0: 3D picture (h3d.js). A second canvas sits exactly over
+   the flat one. The flat canvas stays in the page (see-through)
+   so layout, touch and full-screen code keep working.
+   ============================================================ */
+#game3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  pointer-events: none;
+  background: #05060c;
+}
+#h3d-tint {
+  position: absolute;
+  inset: 0;
+  display: none;
+  pointer-events: none;
+}
+body.h3d-on #game3d,
+body.h3d-on #h3d-tint { display: block; }
+body.h3d-on #game { opacity: 0; }
+/* Levels that paint their own on-screen display: the flat canvas stays
+   visible, see-through, on top of the 3D picture. */
+#game3d { z-index: 1; }
+#h3d-tint { z-index: 2; }
+body.h3d-on.h3d-hud #game {
+  opacity: 1;
+  position: relative;
+  z-index: 3;
+  background: transparent;
 }

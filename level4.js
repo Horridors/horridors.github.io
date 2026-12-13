@@ -685,6 +685,7 @@
         ? '"...teacher knows best..."'
         : '"...one eye still open..."';
     }
+    document.getElementById('overlay-caught').classList.add('one-eye');      // Ex Preshon and Exlena each have one eye
     document.getElementById('overlay-caught').classList.remove('hidden');
   }
 
