@@ -15,6 +15,7 @@
   // LEVEL 1: The Corridor (Toy Room, Puzzle Room, Supply Room, Library)
   // ---------------------------------------------------------------
   LV.l1 = {
+    fp: true,          // Level 1 can also be played through Chester's eyes (the first-person trial)
     build(h, L) {
       const C = L.CORR, T = L.TREASURE, rooms = Object.values(L.ROOMS);
       const S = this.s = { doors: [], furn: [], items: new Map() };
@@ -105,15 +106,33 @@
         S.scanOpen = h.label('OPEN \u25B6', { size: 0.4, color: '#5cff8a' });
       }
 
-      S.chester = h.char('chester', 1.5); S.chester.auto = false;
+      S.chester = h.char('chester', 1.5); S.chester.auto = false; S.chester.self = true;
       S.grin = h.char('grinpatch', 1.75, '#ff8a8a');
       S.hollow = h.char('hollow', 1.7, '#b8c8ff');
+      if (L.state.doorsOpen.scanner) S.scanY = -2.45;
+      if (h.fp) {
+        // first person only: a gold arrow over the next thing to do, and a small marker on the thing the Use button will act on
+        S.guide = h.label('\u25BC', { size: 0.62, color: '#ffe070', glow: '#ffb000' }); S.guide.visible = false;
+        S.guideGlow = h.glow('#ffd94a', 2.4); S.guideGlow.visible = false;
+        S.mark = h.label('\u25C6', { size: 0.2, color: '#bfe8ff', glow: '#58c8ff' }); S.mark.visible = false;
+        for (const r of S.doors) r.name.scale.multiplyScalar(0.8);
+      }
+    },
+    // first person: which part of the level a spot is in ('c' = the corridor and the little doorways, or a room's id)
+    zone(L, x, y) {
+      if (y >= L.ROOM_BOT + 14) return 'c';
+      for (const r of Object.values(L.ROOMS)) if (x >= r.left - 12 && x <= r.right + 12) return r.id;
+      return 'c';
     },
 
     update(h, L, dt, t) {
       const S = this.s, st = L.state, p = L.player;
       const px = p.x + p.w / 2, py = p.y + p.h / 2;
       h.focus(px, py);
+      const fp = h.fp, zNow = fp ? this.zone(L, px, py) : '';
+      // first person: floating words only show for things in the same room as Chester and not too far away (they would otherwise show through every wall)
+      const near = (x, y, far) => !fp || (this.zone(L, x, y) === zNow && Math.hypot(x - px, y - py) < far);
+      if (fp) h.look(p.facing || 0, p.pitch || 0, (st.scene === 'play' && (Math.abs(p.vx || 0) + Math.abs(p.vy || 0)) > 1) ? Math.sin(p.walkPhase || 0) * 0.016 : 0);
       h.put(S.chester, px, py);
       S.chester.face = Math.cos(p.facing || 0) >= 0 ? 1 : -1;
       S.chester.moving = st.scene === 'play' && (Math.abs(p.vx || 0) + Math.abs(p.vy || 0)) > 1;
@@ -130,6 +149,14 @@
         r.door.glow = (!d.locked && !d.open) ? 1 : 0;
         r.door.panelMat.color.set(pal.panelColor);
         r.name.material.opacity = d.locked ? 0.82 : 1;
+        if (fp) {          // on the corridor side of the doorway, under the ceiling
+          const ly = L.CORR.top + 8, show = near(r.x, ly, 760);
+          r.name.visible = show; h.put(r.name, r.x, ly, 2.36);
+          r.locked.visible = show && d.locked && !d.open; h.put(r.locked, r.x, ly, 2.02);
+          r.arrow.visible = show && !d.locked && !d.open && !(L.guide && L.guide.key === 'door:' + d.id); h.put(r.arrow, r.x, ly, 1.96 + Math.sin(t * 4) * 0.08);
+          r.padlock.visible = d.locked && !d.open; r.padlock.position.y = 1.25;
+          continue;
+        }
         h.put(r.name, r.x, r.y, 3.25 - sink);
         r.locked.visible = d.locked && !d.open; h.put(r.locked, r.x, r.y, 2.84 - sink);
         r.arrow.visible = !d.locked && !d.open; h.put(r.arrow, r.x, r.y + 30, 2.75 + Math.sin(t * 4) * 0.12 - sink);
@@ -142,7 +169,8 @@
       S.readerMat.color.set(ready ? '#5cff8a' : (expired ? '#2a0a10' : '#ff4a5a'));
       if (!expired || ready) S.readerMat.color.multiplyScalar(0.7 + 0.3 * Math.sin(t * 4));
       S.scanGlow.visible = ready; S.scanGlow.material.opacity = 0.45 + 0.2 * Math.sin(t * 5);
-      h.put(S.scanName, S.scanPx, S.scanPy - 70, 2.9);
+      h.put(S.scanName, S.scanPx, S.scanPy - (fp ? 0 : 70), fp ? 2.36 : 2.9);
+      if (fp) S.scanName.visible = near(S.scanPx - 20, S.scanPy, 900);
       S.scanUse.visible = ready; h.put(S.scanUse, S.scanPx - 50 + Math.sin(t * 5) * 6, S.scanPy + 20, 1.9);
       S.scanOpen.visible = open; h.put(S.scanOpen, S.scanPx, S.scanPy + 40, 1.6);
       S.treasureLamp.on = open;
@@ -150,7 +178,8 @@
       // furniture states
       for (const r of S.furn) {
         const f = r.f;
-        if (r.tick) r.tick.visible = st.searched.has(f.id);
+        if (r.tick) { r.tick.visible = st.searched.has(f.id) && near(r.cx, r.cy, 420); if (fp) r.tick.position.y = 1.85; }
+        if (fp && r.label && f.kind !== 'tchest') { r.label.visible = near(r.cx, r.cy, 520); r.label.position.y = f.kind === 'panel' ? 2.1 : 2.3; }
         if (f.kind === 'panel') {
           r.glow.visible = !!(st.puzzleSolved || st.hasBattery);
           if (r.glow.visible) { r.glow.material.color.set(st.puzzleSolved ? '#7dffb8' : '#ffffff'); r.glow.material.opacity = 0.5 + 0.15 * Math.sin(t * 3); }
@@ -158,14 +187,22 @@
           const pulse = 0.6 + Math.sin(t * 2.5) * 0.4;
           r.glow.material.opacity = 0.35 + pulse * 0.4;
           r.label.position.y = 1.7 + Math.sin(t * 2.5) * 0.06;
+          if (fp) r.label.visible = !!st.doorsOpen.scanner;          // not through the closed scanner door
         }
       }
       // pick-ups (new ones can appear when furniture is searched)
       for (const it of L.items) {
         let o = S.items.get(it);
         if (it.collected) { if (o) o.group.visible = false; continue; }
-        if (!o) { o = h.item(it.icon, { color: it.gemColor }); S.items.set(it, o); }
+        if (!o) { o = h.item(it.icon, { color: it.gemColor }); S.items.set(it, o); if (fp) o.group.scale.setScalar(0.62); }
         o.group.visible = true; h.put(o, it.x, it.y);
+      }
+      if (fp) {
+        const g = L.guide, m = L.mark;
+        S.guide.visible = S.guideGlow.visible = !!g;
+        if (g) { h.put(S.guide, g.x, g.y, (g.top || 2.05) + Math.sin(t * 4) * 0.1); h.put(S.guideGlow, g.x, g.y); S.guideGlow.material.opacity = 0.4 + 0.2 * Math.sin(t * 4); }
+        S.mark.visible = !!m;
+        if (m) h.put(S.mark, m.x, m.y, (m.top || 1.5) + Math.sin(t * 6) * 0.04);
       }
       // mood
       h.torch = (st.flashlightOn && st.hasFlashlight) ? 1 : 0.3;

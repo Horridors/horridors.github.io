@@ -15,11 +15,20 @@
 (function () {
   'use strict';
   const H3D = window.H3D = {
-    version: 'h3d-1.0',
+    version: 'h3d-1.1',
     off: /[?&]2d=1/.test(location.search),
     failed: false, ready: false, active: false, levelId: null, error: null,
   };
   window.H3DLevels = window.H3DLevels || {};
+  // Which way the player sees the level: 'top' (from above, the usual way) or 'fp' (through Chester's eyes).
+  // Only levels whose adapter says fp: true can be played in first person; every other level stays from above.
+  H3D.view = 'top'; H3D.fp = false;
+  try { if (localStorage.getItem('horridors:view') === 'fp') H3D.view = 'fp'; } catch (e) {}
+  H3D.setView = function (v) {
+    H3D.view = v === 'fp' ? 'fp' : 'top';
+    try { localStorage.setItem('horridors:view', H3D.view); } catch (e) {}
+  };
+  H3D.canFp = function (id) { const a = window.H3DLevels[id]; return !!(a && a.fp) && !H3D.off && !H3D.failed; };
   const M = 1 / 40;                       // 40 pixels of the flat game = 1 metre
   H3D.M = M;
   let THREE = null, ENGINE = null, loading = false;
@@ -34,7 +43,7 @@
   }
   function fail(why, err) {
     H3D.failed = true; H3D.error = String(why) + (err ? ': ' + (err && err.message || err) : '');
-    setActive(false);
+    setActive(false); H3D.fp = false; document.body.classList.remove('h3d-fp');
     try { console.warn('[h3d] falling back to flat drawing.', H3D.error); } catch (e) {}
   }
   function loadThree() {
@@ -56,7 +65,7 @@
     try { return ENGINE.frame(id, L, adapter); } catch (e) { fail('frame ' + id, e); return false; }
   };
   // Levels call this when they stop, so the 3D picture does not sit on top of menus drawn the flat way.
-  H3D.release = function () { setActive(false); };
+  H3D.release = function () { setActive(false); H3D.fp = false; document.body.classList.remove('h3d-fp'); };
   if (!H3D.off) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadThree); else loadThree();
   }
@@ -440,6 +449,8 @@
         else if (nN[k] === Infinity && nS[k] === Infinity && ys[j] >= southNear[i] - 0.5) cls[k] = 0;   // nothing sticks out south of the floor
         else cls[k] = 1;
       }
+      // First person: Chester is inside the building, so every wall next to the floor stands at full height (nothing sinks, nothing is left open).
+      if (h.fp) for (let k = 0; k < nx * ny; k++) if (!floor[k]) cls[k] = dist[k] <= RIM ? 1 : 0;
       // divider cells -> connected groups
       const comp = new Int32Array(nx * ny).fill(-1); const comps = [];
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -474,7 +485,7 @@
       for (let j = 1; j < ny; j++) {
         let i = 0;
         while (i < nx) {
-          const ok = (a) => !floor[j * nx + a] && floor[(j - 1) * nx + a] && nS[j * nx + a] === Infinity;
+          const ok = (a) => !h.fp && !floor[j * nx + a] && floor[(j - 1) * nx + a] && nS[j * nx + a] === Infinity;
           if (!ok(i)) { i++; continue; }
           let i1 = i; while (i1 + 1 < nx && ok(i1 + 1)) i1++;
           const x0 = xs[i] * M, x1 = xs[i1 + 1] * M, z0 = ys[j] * M, z1 = (ys[j] + LOWT) * M;
@@ -492,6 +503,11 @@
         h.group.add(c.group);
       }
       h.dividers = comps; h.wallH = wallH;
+      if (h.fp) {          // a ceiling over the whole level (seen only from inside)
+        const cm = new THREE.Mesh(new THREE.PlaneGeometry(Wpx * M, Hpx * M), new THREE.MeshStandardMaterial({ color: spec.ceiling || '#6a6470', roughness: 1, metalness: 0, emissive: spec.ceiling || '#6a6470', emissiveIntensity: 0.10 }));
+        cm.rotation.x = Math.PI / 2; cm.position.set(Wpx * M / 2, wallH, Hpx * M / 2);
+        h.group.add(cm); h.ceiling = cm;
+      }
       // Optional: a flat black lid over the empty space outside the level, so floor glows and torch beams stop at the edge.
       if (spec.voidCover) {
         const vb = makeBatch(), vdone = new Uint8Array(nx * ny);
@@ -602,7 +618,7 @@
       const color = l.color || '#ffd9a0';
       const x = l.x * M, z = l.y * M;
       const tube = new THREE.Mesh(tubeGeo, new THREE.MeshBasicMaterial({ color }));
-      tube.position.set(x, 3.3, z); h.group.add(tube);
+      tube.position.set(x, h.fp ? (h.wallH || WALL_H) - 0.05 : 3.3, z); h.group.add(tube);
       if (l.fixture === false) tube.visible = false;      // light only: nothing hanging in the way of the furniture
       const lamp = { x, z, color: new THREE.Color(color), base: l.power || 26, tube, seed: h.rng() * 100, broken: l.flicker != null ? l.flicker : h.rng() < 0.4, now: 1, on: true };
       h.lamps.push(lamp);
@@ -667,10 +683,12 @@
       return ch;
     }
     function updateChars(h, dt, t) {
-      const yaw = Math.atan2(camera.position.x - camLook.x, camera.position.z - camLook.z);
+      const yawTop = Math.atan2(camera.position.x - camLook.x, camera.position.z - camLook.z);
       for (const ch of h.chars) {
-        ch.group.visible = ch.visible;
-        if (!ch.visible) { ch._px = null; continue; }
+        ch.group.visible = ch.visible && !(h.fp && ch.self);      // in first person you do not see your own picture
+        if (!ch.group.visible) { ch._px = null; continue; }
+        // first person: every picture stands straight up and turns to face Chester
+        const yaw = h.fp ? Math.atan2(camera.position.x - ch.x, camera.position.z - ch.z) : yawTop;
         if (ch.auto) {          // work out "is it walking" and "which way is it facing" from how it moved
           if (ch._px != null) {
             const dx = ch.x - ch._px, dz = ch.z - ch._pz, sp = Math.hypot(dx, dz) / Math.max(dt, 0.001);
@@ -685,7 +703,7 @@
         const sway = ch.moving ? Math.sin(ch.walkT) * 0.07 : 0;
         ch.pivot.rotation.order = 'YXZ';
         ch.pivot.rotation.y = yaw;
-        ch.pivot.rotation.x = -TILT;
+        ch.pivot.rotation.x = h.fp ? 0 : -TILT;
         ch.pivot.position.y = bob + ch.lying * ch.width * 0.42 + (ch.hover || 0);
         const roll = sway + ch.lean + ch.lying * Math.PI / 2;
         ch.plane.rotation.z = roll; ch.ghost.rotation.z = roll;
@@ -693,7 +711,7 @@
         ch.plane.scale.set(sx, ch.squash, 1); ch.ghost.scale.set(sx, ch.squash, 1);
         ch.mat.opacity = ch.alpha; ch.mat.color.setScalar(ch.tint);
         if (ch.tintColor) ch.mat.color.set(ch.tintColor);
-        ch.gmat.opacity = 0.3 * ch.alpha * (1 - ch.lying);
+        ch.gmat.opacity = (h.fp ? 0.2 : 0.3) * ch.alpha * (1 - ch.lying);
         ch.shadow.material.opacity = 0.85 * ch.alpha;
       }
     }
@@ -837,6 +855,10 @@
       box(0.14, ht + 0.12, 0.34, frameMat, -w / 2 - 0.03, (ht + 0.12) / 2, 0);
       box(0.14, ht + 0.12, 0.34, frameMat, w / 2 + 0.03, (ht + 0.12) / 2, 0);
       box(w + 0.2, 0.14, 0.34, frameMat, 0, ht + 0.12, 0);
+      if (h.fp) {          // fill the gap between the top of the door frame and the ceiling
+        const top = ht + 0.19, wh = h.wallH || WALL_H;
+        if (wh - top > 0.02) box(w + 0.34, wh - top, 0.3, new THREE.MeshStandardMaterial({ color: o.lintel || '#b98aa0', roughness: 0.95 }), 0, top + (wh - top) / 2, 0);
+      }
       const leaves = [];
       for (const side of [-1, 1]) {
         const piv = new THREE.Group(); piv.position.set(side * w / 2, 0, 0); g.add(piv);
@@ -1281,6 +1303,7 @@
         id, L, adapter, group, THREE, M, touchMode,
         get aspect() { return camera.aspect; },          // width over height of the picture (a level that fits a whole room on screen needs it)
         rng: mulberry32(hashStr(id) + 1), chars: [], items: [], doors: [], lamps: [], dividers: [], waters: [], beams: [], propBatch: makeBatch(),
+        fp: !!(adapter.fp && H3D.view === 'fp'), eye: 1.25, lookYaw: 0, lookPitch: 0, bob: 0,
         focusX: 0, focusZ: 0, tint: null, rooms: null, sinkBoxes: false, dropDepth: 280, nearDepth: 0, torch: 1, time: 0, dark: 1,
         // building tools for the level files
         world: (spec) => buildWorld(h, spec),
@@ -1298,6 +1321,8 @@
         add: (o) => { h.group.add(o); return o; },
         put: (o, px, py, y) => { const t = o.group || o; t.position.x = px * M; t.position.z = py * M; if (y != null) t.position.y = y; if (o.group && o.x !== undefined) { o.x = px * M; o.z = py * M; } },
         focus: (px, py) => { h.focusX = px * M; h.focusZ = py * M; },
+        // first person: which way Chester is looking. facing is the flat game's angle (0 = east, turning clockwise on the map), pitch is up (+) and down (-)
+        look: (facing, pitch, bob) => { h.lookYaw = -facing - Math.PI / 2; h.lookPitch = pitch || 0; h.bob = bob || 0; },
         shake: (a) => { camShake = Math.max(camShake, a); },
         sinkAt: (px, py) => { for (const c of h.dividers) if (px >= c.minX - 50 && px <= c.maxX + 50 && py >= c.minY - 50 && py <= c.maxY + 50) return c.sink || 0; return 0; },
         shade, mix,
@@ -1313,8 +1338,12 @@
       const now = performance.now();
       // a level can hand over a "key" that changes whenever it lays itself out again (restart): then the room is rebuilt
       const key = adapter.key ? adapter.key(L) : 0;
-      if (!cur || cur.id !== id || cur.L !== L || cur.key !== key) { buildLevel(id, L, adapter); cur.key = key; lastNow = now; }
+      const wantFp = !!(adapter.fp && H3D.view === 'fp');
+      if (!cur || cur.id !== id || cur.L !== L || cur.key !== key || cur.fp !== wantFp) { buildLevel(id, L, adapter); cur.key = key; lastNow = now; }
       const h = cur;
+      if (H3D.fp !== h.fp) { H3D.fp = h.fp; document.body.classList.toggle('h3d-fp', h.fp); }
+      const fov = h.fp ? clamp(2 * Math.atan(Math.tan(0.72) / Math.max(0.6, camera.aspect)) * 180 / Math.PI, 56, 92) : 42, nearP = h.fp ? 0.07 : 0.5;
+      if (camera.fov !== fov || camera.near !== nearP) { camera.fov = fov; camera.near = nearP; camera.updateProjectionMatrix(); }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000)); lastNow = now;
       h.time += dt; const t = h.time;
       resize();
@@ -1374,6 +1403,17 @@
       const cs = h.camScale || 1;          // a level can ask for the camera to stand further back (big open rooms); 1 is the usual distance
       const fs = h.fogScale || 1;          // ...and for the mist to start further away to match
       if (scene.fog.near !== 28 * fs) { scene.fog.near = 28 * fs; scene.fog.far = 52 * fs; }
+      if (h.fp) {
+        // through Chester's eyes: stand where he stands, look where he looks (a much gentler shake than from above)
+        camTarget.x = h.focusX; camTarget.z = h.focusZ;
+        camera.position.set(h.focusX, h.eye + h.bob, h.focusZ);
+        if (camShake > 0.001) { camera.position.y += (Math.random() - 0.5) * camShake * 0.15; camShake *= Math.exp(-6 * dt); }
+        camera.rotation.order = 'YXZ';
+        camera.rotation.set(clamp(h.lookPitch, -1.2, 1.2), h.lookYaw, 0);
+        camLook.set(h.focusX - Math.sin(h.lookYaw), h.eye, h.focusZ - Math.cos(h.lookYaw));
+        torch.position.set(h.focusX, 1.7, h.focusZ);
+        torch.intensity = 7 * h.torch;
+      } else {
       camera.position.set(camTarget.x + CAM_OFFSET.x * cs, CAM_OFFSET.y * cs, camTarget.z + CAM_OFFSET.z * cs);
       camLook.set(camTarget.x, 0.9, camTarget.z);
       if (camShake > 0.001) {
@@ -1384,6 +1424,7 @@
       // lights
       torch.position.set(h.focusX, 2.2, h.focusZ);
       torch.intensity = 16 * h.torch;
+      }
       hemi.intensity = 1.25 * h.dark; moon.intensity = 1.5 * h.dark;
       const sx = Math.round(camTarget.x), sz = Math.round(camTarget.z);
       moon.position.set(sx - 9, 22, sz + 10); moon.target.position.set(sx, 0, sz);
@@ -1399,7 +1440,7 @@
         const l = near[i], pl = pool[i];
         if (!l) { pl.intensity = 0; continue; }
         const fade = clamp(1 - (l.d - 9) / 5, 0, 1);
-        pl.position.set(l.x, 3.0, l.z); pl.color.copy(l.color); pl.intensity = l.base * l.now * fade;
+        pl.position.set(l.x, h.fp ? h.wallH - 0.45 : 3.0, l.z); pl.color.copy(l.color); pl.intensity = l.base * l.now * fade;
       }
       updateChars(h, dt, t);
       // screen tint (alarm red and so on)

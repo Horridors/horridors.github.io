@@ -1,0 +1,4 @@
+New: try Level 1 in first person. Tap the View button under the level list, or the View button while you play. "From above" is still there and is still the default.
+New: on phones and tablets, first person has two sticks. The left stick walks and the LOOK stick on the right turns you around.
+New: a small map, a gold arrow and a warning when a monster is near help you find your way in first person.
+New: on Easy in first person, Grinpatch starts further away and you get more time to reach the scanner.

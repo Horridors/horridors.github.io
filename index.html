@@ -43,7 +43,7 @@
       href="https://fonts.googleapis.com/css2?family=Creepster&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./styles.css?v=142" />
   </head>
   <body>
     <div id="game-root">
@@ -111,6 +111,8 @@
         </div>
 
         <!-- Clues drawer (was 'Notes' — renamed for clarity per user feedback) -->
+        <!-- First-person trial (Level 1): switch between the view from above and through Chester's eyes -->
+        <button id="btn-view" class="ui-layer" type="button" aria-pressed="false">View: from above (V)</button>
         <button id="btn-notes" class="ui-layer" aria-label="Clues (N)">🔍 Clues (N)</button>
         <div id="overlay-notes" class="overlay hidden">
           <div class="overlay-content notes-panel">
@@ -350,6 +352,10 @@
                 <button id="btn-jump-l7" class="btn-ghost">▶ Level 7</button>
                 <button id="btn-jump-l8" class="btn-ghost">▶ Level 8</button>
               </div>
+            </div>
+            <div class="title-view-row">
+              <button id="btn-view-title" class="btn-ghost" type="button" aria-pressed="false">View: From above</button>
+              <div class="title-view-note">First person is a trial on Level 1. The other levels are seen from above.</div>
             </div>
             <div class="controls-hint">
               <div><b>WASD</b> or <b>Arrow Keys</b> to move</div>
@@ -1290,11 +1296,12 @@
     <script src="./props.js"></script>
     <script src="./difficulty.js"></script>
     <script src="./save.js"></script>
-    <script src="./hints.js"></script>
+    <script src="./hints.js?v=142"></script>
     <script src="./certificate.js"></script>
-    <script src="./h3d.js"></script>
-    <script src="./h3d-levels.js"></script>
-    <script src="./game.js" type="module"></script>
+    <script src="./h3d.js?v=142"></script>
+    <script src="./h3d-levels.js?v=142"></script>
+    <script src="./fp-view.js?v=142"></script>
+    <script src="./game.js?v=142" type="module"></script>
     <script src="./level2.js" type="module"></script>
     <script src="./level3.js" type="module"></script>
     <script src="./level4.js" type="module"></script>

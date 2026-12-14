@@ -1,6 +1,6 @@
 // Horridors — Service Worker (offline cache)
 // Cache-first strategy for static assets. Bump CACHE_VERSION on any meaningful change.
-const CACHE_VERSION = 'horridors-v44-1.4.1';
+const CACHE_VERSION = 'horridors-v45-1.4.2';
 const ASSETS = [
   './',
   './index.html',
@@ -21,6 +21,7 @@ const ASSETS = [
   // Level 1 in 3D (falls back to the flat drawing if any of these are missing)
   './h3d.js',
   './h3d-levels.js',
+  './fp-view.js',
   './vendor/three.module.min.js',
   // v1.2.5 L1 painterly props
   './props/sp_locker1_red.png',

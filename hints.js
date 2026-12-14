@@ -339,9 +339,19 @@
     const card = TUT_CARDS[tutStep];
     if (!card) return;
     const el = tutEl;
+    // First-person trial (Level 1): the first card explains walking AND looking.
+    let title = card.title, body = card.body;
+    try {
+      const FP = window.HorridorsFP;
+      if (tutStep === 0 && FP && FP.wanted() && FP.can(1)) {
+        title = '1. Walk and look around';
+        body = 'On a computer: <b>W</b> or the <b>up arrow</b> walks forward.<br>The <b>left and right arrows</b> turn you around.<br>' +
+               'On a phone: the <b>left stick</b> walks.<br>The <b>LOOK stick</b> on the right turns you around.';
+      }
+    } catch (e) {}
     el.querySelector('.tut-icon').textContent = card.icon;
-    el.querySelector('.tut-title').textContent = card.title;
-    el.querySelector('.tut-body').innerHTML = card.body;
+    el.querySelector('.tut-title').textContent = title;
+    el.querySelector('.tut-body').innerHTML = body;
     const dots = el.querySelector('.tut-dots');
     dots.innerHTML = '';
     for (let i = 0; i < TUT_CARDS.length; i++) {
@@ -370,6 +380,9 @@
     // fade in next tick
     requestAnimationFrame(() => { if (tutEl) tutEl.style.opacity = '1'; });
   }
+
+  // If the view is switched while the card is open, show the matching words.
+  try { window.addEventListener('horridors:view', () => { if (tutEl) renderTut(); }); } catch (e) {}
 
   window.HorridorsTutorial = {
     maybeShow,

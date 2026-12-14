@@ -3726,3 +3726,166 @@ body.h3d-on.h3d-hud #game {
   z-index: 3;
   background: transparent;
 }
+
+
+/* =====================================================================
+   First-person trial (Chapter 1, Level 1)
+   body.h3d-fp is switched on by the 3D engine only while the picture is
+   being drawn through Chester's eyes. Without it nothing here shows.
+   ===================================================================== */
+.title-view-row { margin-top: 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.title-view-row .btn-ghost { color: #9fe0ff; border-color: rgba(120, 200, 255, 0.55); }
+.title-view-row .btn-ghost[aria-pressed="true"] { background: rgba(60, 140, 200, 0.28); color: #ffffff; border-color: #78c8ff; }
+.title-view-note { font-size: 11px; color: var(--text-muted); text-align: center; }
+
+#btn-view {
+  display: none;
+  position: absolute;
+  pointer-events: auto;
+  bottom: 2%;
+  left: calc(2% + 280px);
+  z-index: 30;
+  background: var(--surface);
+  border: 1px solid rgba(120, 200, 255, 0.55);
+  color: #bfe8ff;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  backdrop-filter: blur(var(--panel-blur));
+}
+#btn-view[aria-pressed="true"] { background: rgba(60, 140, 200, 0.35); color: #ffffff; }
+body.h3d-on.level-1 #btn-view { display: block; }
+
+#fp-map, #fp-warn, .fp-turn { display: none; }
+body.h3d-fp #fp-map {
+  display: block;
+  position: absolute;
+  right: 2%;
+  top: 64px;
+  width: 220px;
+  height: 92px;
+  z-index: 20;
+  pointer-events: none;
+}
+body.h3d-fp #fp-warn {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 19%;
+  transform: translateX(-50%);
+  max-width: 76%;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(60, 6, 12, 0.9);
+  border: 2px solid #ff4a5a;
+  color: #ffe9ec;
+  font-weight: 700;
+  font-size: 14px;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 160ms ease;
+  z-index: 21;
+  pointer-events: none;
+}
+body.h3d-fp #fp-warn.show { opacity: 1; }
+body.h3d-fp .fp-turn {
+  display: block;
+  position: absolute;
+  top: 44%;
+  font-size: 44px;
+  line-height: 1;
+  color: #ffe070;
+  text-shadow: 0 0 12px rgba(255, 176, 0, 0.9), 0 2px 4px #000;
+  opacity: 0;
+  transition: opacity 200ms ease;
+  z-index: 19;
+  pointer-events: none;
+  animation: fpTurnPulse 0.9s ease-in-out infinite;
+}
+body.h3d-fp #fp-turn-l { left: 3%; }
+body.h3d-fp #fp-turn-r { right: 3%; }
+body.h3d-fp .fp-turn.show { opacity: 0.95; }
+@keyframes fpTurnPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { body.h3d-fp .fp-turn { animation: none; } }
+body.h3d-fp.fp-play:not(.has-touch) #game-frame > canvas { cursor: grab; }
+body.h3d-fp.fp-dragging #game-frame > canvas { cursor: grabbing; }
+
+/* ---- the LOOK stick (touch screens, first person only) ---- */
+#fp-look { display: none; }
+body.h3d-fp.fp-play.has-touch #fp-look {
+  display: block;
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right, 14px));
+  bottom: max(14px, env(safe-area-inset-bottom, 14px));
+  width: clamp(120px, 34vh, 150px);
+  height: clamp(120px, 34vh, 150px);
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.fp-look-base {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 45%, rgba(60, 120, 180, 0.34), rgba(10, 20, 36, 0.62));
+  border: 2px solid rgba(120, 200, 255, 0.75);
+  box-shadow: 0 0 18px rgba(80, 170, 255, 0.35), inset 0 0 18px rgba(0, 0, 0, 0.5);
+}
+.fp-look-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46%;
+  height: 46%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #bfe8ff, #3a8ed0);
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  color: #06243c;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+}
+.fp-look-ind { position: absolute; top: 50%; transform: translateY(-50%); color: rgba(190, 232, 255, 0.85); font-size: 12px; }
+.fp-look-ind.l { left: 6px; }
+.fp-look-ind.r { right: 6px; }
+#fp-look.in-use .fp-look-base { border-color: #ffffff; }
+/* the Use button sits above the LOOK stick; Level 1 has no jump, so the B button rests */
+body.h3d-fp.fp-play.has-touch #touch-controls .touch-actions {
+  bottom: calc(max(14px, env(safe-area-inset-bottom, 14px)) + clamp(120px, 34vh, 150px) + 10px);
+}
+body.h3d-fp.fp-play.has-touch.level-1 #touch-controls .touch-btn.action.b { display: none; }
+body.h3d-fp.fp-play.has-touch .touch-stick::after {
+  content: 'WALK';
+  position: absolute;
+  left: 50%;
+  top: -16px;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: rgba(255, 224, 112, 0.9);
+  text-shadow: 0 1px 3px #000;
+  pointer-events: none;
+}
+body.controls-hidden #fp-look { display: none !important; }
+/* keep the sound button clear of the LOOK stick (the picture is 16:10 and centred) */
+body.h3d-fp.fp-play.has-touch:not(.controls-hidden) #btn-mute {
+  right: max(2%, calc(clamp(120px, 34vh, 150px) + 22px - (100vw - min(100vw, 160vh)) / 2));
+}
+
+@media (max-width: 900px) and (max-height: 600px) {
+  body.has-touch #btn-view { bottom: auto; top: 76px; left: calc(2% + 196px); font-size: 11px; padding: 5px 10px; }
+  body.h3d-fp #fp-map { top: 74px; right: 10px; width: 150px; height: 63px; }
+  body.h3d-fp #fp-warn { font-size: 12px; padding: 5px 12px; top: max(108px, 28%); left: calc(50% - 40px); max-width: 52%; }
+  body.h3d-fp .fp-turn { font-size: 34px; }
+}

@@ -709,6 +709,7 @@ function updateCoinHud() {
 const player = {
   x: 260, y: 990, w: 22, h: 22, vx: 0, vy: 0, facing: 0, // radians; 0 = right
   walkPhase: 0,
+  pitch: 0,              // first-person trial: looking up (+) or down (-), radians
 };
 
 const MONSTER_BASE_SPEED = 117;
@@ -766,14 +767,23 @@ function updateCamera() {
 // ---------- Interaction ----------
 function nearestInteractable() {
   const cx = player.x + player.w/2, cy = player.y + player.h/2;
-  let best = null, bestD = 140 * 140; // search radius² (v1.2.6: bumped from 110 for easier interaction)
+  const R2 = 140 * 140;               // search radius² (v1.2.6: bumped from 110 for easier interaction)
+  // First-person trial: things Chester is looking at win over things beside or behind him.
+  // The reach is the same in both views; from above the weight is always 1, so nothing changes there.
+  const fpPick = fpOn(), fc = Math.cos(player.facing), fs = Math.sin(player.facing);
+  let best = null, bestD = fpPick ? Infinity : R2;
+  const score = (dx, dy, d) => {
+    if (!fpPick || d < 1) return d;
+    const cosb = (dx * fc + dy * fs) / Math.sqrt(d), w = 1 + 1.4 * (1 - cosb);
+    return d * w * w;
+  };
 
   // Items
   for (const it of items) {
     if (it.collected) continue;
     const dx = (it.x) - cx, dy = (it.y) - cy;
     const d = dx*dx + dy*dy;
-    if (d < bestD) { bestD = d; best = { kind: 'item', ref: it }; }
+    if (d < R2 && score(dx, dy, d) < bestD) { bestD = score(dx, dy, d); best = { kind: 'item', ref: it }; }
   }
   // Furniture (only searchable, only if not yet searched OR repeatable like panel/locker)
   for (const f of furniture) {
@@ -785,22 +795,23 @@ function nearestInteractable() {
     const fx = f.x + f.w/2, fy = f.y + f.h/2;
     const dx = fx - cx, dy = fy - cy;
     const d = dx*dx + dy*dy;
-    if (d < bestD) { bestD = d; best = { kind: 'furn', ref: f }; }
+    if (d < R2 && score(dx, dy, d) < bestD) { bestD = score(dx, dy, d); best = { kind: 'furn', ref: f }; }
   }
   // Doors
   for (const d of doors) {
+    if (fpPick && d.open) continue;          // first person: an open door has nothing left to do
     const dr = doorRect(d);
     const fx = dr.x + dr.w/2, fy = dr.y + dr.h/2;
     const dx = fx - cx, dy = fy - cy;
     const dist = dx*dx + dy*dy;
-    if (dist < bestD) { bestD = dist; best = { kind: 'door', ref: d }; }
+    if (dist < R2 && score(dx, dy, dist) < bestD) { bestD = score(dx, dy, dist); best = { kind: 'door', ref: d }; }
   }
   // Scanner door at corridor end
   const scanner = { x: CORR_RIGHT - 10, y: CORR_TOP + 50, w: 30, h: 80 };
   const sx = scanner.x + scanner.w/2, sy = scanner.y + scanner.h/2;
   const sdx = sx - cx, sdy = sy - cy;
   const sd = sdx*sdx + sdy*sdy;
-  if (sd < bestD) { bestD = sd; best = { kind: 'scanner', ref: scanner }; }
+  if (!(fpPick && state.doorsOpen.scanner) && sd < R2 && score(sdx, sdy, sd) < bestD) { bestD = score(sdx, sdy, sd); best = { kind: 'scanner', ref: scanner }; }
 
   return best;
 }
@@ -1066,11 +1077,20 @@ document.getElementById('btn-combo-close').addEventListener('click', () => Combo
 state.comboCode = '731';
 
 // ---------- Chase ----------
+const FP_EASY_CHASE = { seconds: 50, wait: 12 };   // first-person trial on Easy (see startChase)
 function startChase() {
+  // First-person trial, Easy only: seen through Chester's eyes the chase is much harder, because
+  // Grinpatch used to appear right outside the Toy Room door. So on Easy in first person he
+  // appears at the far end of the corridor, waits until Chester is out in the corridor (or 12
+  // seconds have gone by), and the scanner stays alive for 50 seconds instead of 22.
+  // From above, and on every other difficulty, nothing changes.
+  const gentle = fpOn() && fpTier() === 'easy';
+  state.chase.duration = gentle ? FP_EASY_CHASE.seconds : 22;
+  state.chase.holdT = gentle ? FP_EASY_CHASE.wait : 0;
   state.chase.active = true;
   state.chase.t = state.chase.duration;
   monster.active = true;
-  monster.x = 400; monster.y = 990; // far behind player initially
+  monster.x = gentle ? CORR_LEFT + 12 : 400; monster.y = 990; // far behind player initially
   monster.kind = 'grin';
   monster.speed = MONSTER_BASE_SPEED * _diff().speedMul;
   document.getElementById('chase-bar').classList.remove('hidden');
@@ -1097,6 +1117,13 @@ function tickChase(dt) {
     sfx('beep_low');
     speak('The scanner goes dark. The door locks.', 2800);
     setObjective('Too late. Hide or run.');
+  }
+
+  // First-person trial on Easy: Grinpatch waits at the end of the corridor until Chester comes out.
+  if (state.chase.holdT > 0) {
+    state.chase.holdT -= dt;
+    if (player.y + player.h / 2 > CORR_TOP) state.chase.holdT = 0;
+    else return;
   }
 
   // Move monster: chase player. Stay in corridor.
@@ -1606,7 +1633,7 @@ function resetGame() {
   document.getElementById('overlay-combo').classList.add('hidden');
   document.getElementById('chase-bar').classList.add('hidden');
   setObjective('Explore. Something here opens other rooms.');
-  player.x = 260; player.y = 990;
+  player.x = 260; player.y = 990; player.facing = 0; player.pitch = 0;
   monster.active = false; hollow.active = false;
 }
 
@@ -1658,15 +1685,41 @@ function update(dt) {
 
   // Input
   let dx = 0, dy = 0;
-  if (isDown('w','arrowup')) dy -= 1;
-  if (isDown('s','arrowdown')) dy += 1;
-  if (isDown('a','arrowleft')) dx -= 1;
-  if (isDown('d','arrowright')) dx += 1;
-  if (dx && dy) { dx *= 0.7071; dy *= 0.7071; }
   let speed = 180;
   if (state.chase.active) speed = 215;
+  const fp = fpOn();
+  if (wasPressed('v') && window.HorridorsFP && window.HorridorsFP.can(1)) window.HorridorsFP.toggle();
+  if (fp) {
+    // First-person trial: walking is measured from the way Chester is looking.
+    //   keyboard: W / Up = forward, S / Down = back, A and D = step sideways, Left and Right = turn, mouse drag = look
+    //   touch:    left stick = walk and step sideways, right LOOK stick = turn (and tilt a little)
+    const FPH = window.HorridorsFP, touch = FPH.touch();
+    let fwd = 0, side = 0, turn = 0;
+    if (isDown('w','arrowup')) fwd += 1;
+    if (isDown('s','arrowdown')) fwd -= 1;
+    if (isDown('a')) side -= 1;
+    if (isDown('d')) side += 1;
+    if (touch) { if (isDown('arrowleft')) side -= 1; if (isDown('arrowright')) side += 1; }
+    else { if (isDown('arrowleft')) turn -= 1; if (isDown('arrowright')) turn += 1; }
+    const lk = FPH.look(dt);
+    player.facing += turn * 2.3 * dt + lk.yaw;
+    if (player.facing > Math.PI) player.facing -= Math.PI * 2; else if (player.facing < -Math.PI) player.facing += Math.PI * 2;
+    player.pitch = Math.max(-0.45, Math.min(0.35, player.pitch + lk.pitch));
+    if (lk.level) player.pitch *= Math.exp(-3 * dt);
+    if (fwd && side) { fwd *= 0.7071; side *= 0.7071; }
+    if (fwd < 0) fwd *= 0.75;          // walking backwards is a little slower
+    const c = Math.cos(player.facing), sn = Math.sin(player.facing);
+    dx = fwd * c - side * sn; dy = fwd * sn + side * c;
+  } else {
+    if (isDown('w','arrowup')) dy -= 1;
+    if (isDown('s','arrowdown')) dy += 1;
+    if (isDown('a','arrowleft')) dx -= 1;
+    if (isDown('d','arrowright')) dx += 1;
+    if (dx && dy) { dx *= 0.7071; dy *= 0.7071; }
+    if (dx || dy) player.facing = Math.atan2(dy, dx);
+    player.pitch = 0;
+  }
   player.vx = dx * speed; player.vy = dy * speed;
-  if (dx || dy) player.facing = Math.atan2(dy, dx);
   if (dx || dy) player.walkPhase += dt * 9;
 
   moveWithCollisions(player, player.vx * dt, player.vy * dt);
@@ -1702,10 +1755,13 @@ function update(dt) {
       : target.kind === 'scanner' ? (state.chase.expired && !state.doorsOpen.scanner ? 'Scanner DEAD — door sealed' : (state.hasKeycard ? 'Scan keycard' : 'Locked — needs RED keycard'))
       : '';
     showPrompt(`[E] ${label}`);
+    L1_3D.mark = fp ? fpMarkFor(target) : null;
     if (wasPressed('e',' ')) interact(target);
   } else {
     hidePrompt();
+    L1_3D.mark = null;
   }
+  fpGuideTick(dt, fp);
 
   tickHide();
   tickChase(dt);
@@ -1729,9 +1785,106 @@ const L1_3D = {
   CORR: { top: CORR_TOP, bot: CORR_BOT, left: CORR_LEFT, right: CORR_RIGHT }, ROOM_TOP, ROOM_BOT,
 };
 
+// ---------- First-person trial (Level 1 only) ----------
+// Everything here is switched off unless the first-person picture is really on screen,
+// so the from-above game plays exactly as before.
+function fpOn() { const f = window.HorridorsFP; return !!(f && f.active(1)); }
+function fpTier() { try { return (window.__difficulty && window.__difficulty.id && window.__difficulty.id()) || 'medium'; } catch (e) { return 'medium'; } }
+// Where the small "this is what Use will act on" marker goes.
+function fpMarkFor(target) {
+  if (target.kind === 'item') return { x: target.ref.x, y: target.ref.y, top: 0.95 };
+  if (target.kind === 'furn') { const r = target.ref._wall || target.ref; return { x: r.x + r.w / 2, y: r.y + r.h / 2, top: 1.5 }; }
+  if (target.kind === 'door') { const r = doorRect(target.ref); return { x: r.x + r.w / 2, y: r.y + r.h / 2 + 10, top: 1.55 }; }
+  if (target.kind === 'scanner') return { x: CORR_RIGHT - 12, y: (CORR_TOP + CORR_BOT) / 2, top: 1.55 };
+  return null;
+}
+// The next thing Chester needs to do, as a spot on the map (or null when there is nothing to point at).
+function l1Goal() {
+  const it = (id) => items.find(i => i.id === id && !i.collected);
+  const door = (id) => doors.find(d => d.id === id);
+  const furn = (id) => { const f = furniture.find(q => q.id === id), r = f._wall || f; return { x: r.x + r.w / 2, y: r.y + r.h / 2, top: 2.05, key: id }; };
+  const item = (i) => ({ x: i.x, y: i.y, top: 1.25, key: 'item:' + i.id });
+  // a thing inside a room: point at the room's door until it is open
+  const via = (id, g) => door(id).open ? g : { x: door(id).room.doorX, y: ROOM_BOT + 30, top: 2.5, key: 'door:' + id };
+  if (state.scene === 'end') return null;
+  if (state.doorsOpen.scanner) return furn('tr_chest');
+  if (state.hasKeycard) return (state.chase.expired ? null : { x: CORR_RIGHT - 30, y: (CORR_TOP + CORR_BOT) / 2, top: 2.05, key: 'scanner' });
+  let i;
+  if ((i = it('keycard'))) return via('toy', item(i));
+  if ((i = it('toykey'))) return via('puzzle', item(i));
+  if (!door('toy').locked) return via('toy', furn('toy_chest'));
+  if (state.batteryCount >= 2) return state.puzzleSolved ? null : via('puzzle', furn('pz_panel'));
+  if ((i = it('battery1'))) return via('supply', item(i));
+  if ((i = it('lib_key'))) return via('supply', item(i));
+  if ((i = it('battery2'))) return via('lib', item(i));
+  if (!state.searched.has('sp_crate1')) return via('supply', furn('sp_crate1'));
+  if (!state.hasLibKey) return via('supply', furn('sp_table'));
+  if (!state.searched.has('lb_desk')) return via('lib', furn('lb_desk'));
+  return null;
+}
+// The gold guide arrow: straight away on Easy, after a wait on Medium and Hard, never on Extreme.
+const FP_GUIDE_WAIT = { easy: 3, medium: 20, hard: 45, extreme: Infinity };
+const FP_GUIDE_WAIT_CHASE = { easy: 0, medium: 4, hard: 10, extreme: Infinity };
+let fpGoalKey = '', fpGoalT = 0, fpTime = 0, fpGoalNow = null;
+function fpGuideTick(dt, fp) {
+  if (!fp) { L1_3D.guide = null; fpGoalNow = null; return; }
+  fpTime += dt;
+  const g = l1Goal(), key = g ? g.key : '';
+  if (key !== fpGoalKey) { fpGoalKey = key; fpGoalT = 0; } else fpGoalT += dt;
+  // During the chase there is no time to wonder where to go: the arrow comes much sooner.
+  const wait = (state.chase.active ? FP_GUIDE_WAIT_CHASE : FP_GUIDE_WAIT)[fpTier()];
+  fpGoalNow = (g && fpGoalT >= (wait == null ? 20 : wait)) ? g : null;
+  L1_3D.guide = fpGoalNow;
+}
+const FP_MAP = {
+  bounds: { x: CORR_LEFT - 20, y: ROOM_TOP - 20, w: (TREASURE.x + TREASURE.w + 20) - (CORR_LEFT - 20), h: (TREASURE.y + TREASURE.h + 20) - (ROOM_TOP - 20) },
+  look: { toy: '#8a66a0', puzzle: '#56688e', supply: '#8a7c62', lib: '#7a5c3a' },
+};
+function fpHud() {
+  const FPH = window.HorridorsFP;
+  const px = player.x + player.w / 2, py = player.y + player.h / 2;
+  const rects = [{ x: CORR_LEFT, y: CORR_TOP, w: CORR_RIGHT - CORR_LEFT, h: CORR_BOT - CORR_TOP, color: '#8c8f86' }];
+  for (const r of Object.values(ROOMS)) {
+    rects.push({ x: r.left, y: r.top, w: r.w, h: r.bottom - r.top, color: FP_MAP.look[r.id] });
+    rects.push({ x: r.doorX - 40, y: r.bottom, w: 80, h: CORR_TOP - r.bottom, color: '#8c8f86' });
+  }
+  rects.push({ x: CORR_RIGHT, y: TREASURE.y, w: TREASURE.x + TREASURE.w - CORR_RIGHT, h: TREASURE.h, color: state.doorsOpen.scanner ? '#c9982e' : '#4a3c1c' });
+  const mapDoors = doors.map(d => ({ x: d.room.doorX, y: ROOM_BOT + 6, locked: d.locked, open: d.open }));
+  const threats = [];
+  let warn = null;
+  const P = { x: px, y: py, facing: player.facing };
+  const where = (x, y) => { const b = Math.abs(FPH.bearing(P, x, y)); return b > 2.1 ? 'behind you' : (b < 0.8 ? 'in front of you' : (FPH.bearing(P, x, y) > 0 ? 'on your right' : 'on your left')); };
+  if (state.scene === 'play' && monster.active) {
+    const mx = monster.x + monster.w / 2, my = monster.y + monster.h / 2, d = Math.hypot(mx - px, my - py);
+    threats.push({ x: mx, y: my, color: '#ff4a5a' });
+    if (!state.doorsOpen.scanner || d < 420) warn = 'Grinpatch is ' + (d < 420 ? 'close, ' : '') + where(mx, my) + (state.hasKeycard && !state.doorsOpen.scanner && !state.chase.expired ? '. Run to the scanner' : '');
+  }
+  if (state.scene === 'play' && hollow.active) {
+    const hx = hollow.x + hollow.w / 2, hy = hollow.y + hollow.h / 2;
+    threats.push({ x: hx, y: hy, color: '#b8c8ff' });
+    // only when it is really near: a warning that never goes away is frightening for no reason
+    if (!warn && Math.hypot(hx - px, hy - py) < 260) warn = 'Hollow is close, ' + where(hx, hy) + '. Keep moving';
+  }
+  FPH.hud({ bounds: FP_MAP.bounds, rects, doors: mapDoors, player: P, goal: state.scene === 'play' ? fpGoalNow : null, threats, warn, time: fpTime });
+}
+// Tell the player how the controls work whenever the view is switched during play.
+window.addEventListener('horridors:view', (e) => {
+  if (!l1Running || state.scene !== 'play') return;
+  const fpv = e.detail && e.detail.view === 'fp', touch = !!(window.HorridorsFP && window.HorridorsFP.touch());
+  if (fpv) speak(touch ? 'First person. Left stick walks. Right stick looks around.' : 'First person. W walks forward. Left and Right arrows turn. Drag the mouse to look.', 5200);
+  else speak('Back to the view from above.', 2600);
+});
+
+let fpPlayClass = false;   // body.fp-play: first person AND walking about (not title, puzzle or caught screens)
 function render() {
   // v1.3.0: draw the level in 3D when it is available. Falls through to the flat drawing if not.
-  if (window.H3D && window.H3D.frame('l1', L1_3D)) return;
+  if (window.H3D && window.H3D.frame('l1', L1_3D)) {
+    const fpPlay = fpOn() && state.scene === 'play';
+    if (fpPlay !== fpPlayClass) { fpPlayClass = fpPlay; document.body.classList.toggle('fp-play', fpPlay); }
+    if (fpOn()) fpHud();
+    return;
+  }
+  if (fpPlayClass) { fpPlayClass = false; document.body.classList.remove('fp-play'); }
   // Clear
   ctx.fillStyle = '#06060a';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
