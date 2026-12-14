@@ -1,6 +1,6 @@
 // Horridors — Service Worker (offline cache)
 // Cache-first strategy for static assets. Bump CACHE_VERSION on any meaningful change.
-const CACHE_VERSION = 'horridors-v45-1.4.2';
+const CACHE_VERSION = 'horridors-v46-1.4.3';
 const ASSETS = [
   './',
   './index.html',
@@ -22,6 +22,8 @@ const ASSETS = [
   './h3d.js',
   './h3d-levels.js',
   './fp-view.js',
+  './teaser.js',
+  './teaser/teaser-poster.jpg',
   './vendor/three.module.min.js',
   // v1.2.5 L1 painterly props
   './props/sp_locker1_red.png',
@@ -105,6 +107,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   // Only handle same-origin
   if (url.origin !== self.location.origin) return;
+  // Videos stream straight from the network (range requests), never from the cache
+  if (/\.mp4$/.test(url.pathname)) return;
 
   // Network-first for HTML / JS / CSS so code updates apply immediately
   // when the user is online. Falls back to cache when offline.

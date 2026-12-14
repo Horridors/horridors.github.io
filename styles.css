@@ -3889,3 +3889,20 @@ body.h3d-fp.fp-play.has-touch:not(.controls-hidden) #btn-mute {
   body.h3d-fp #fp-warn { font-size: 12px; padding: 5px 12px; top: max(108px, 28%); left: calc(50% - 40px); max-width: 52%; }
   body.h3d-fp .fp-turn { font-size: 34px; }
 }
+
+/* v1.4.3: Horridors 2 teaser on the title screen (replaces the cast picture) */
+.title-teaser { margin: 0 auto 18px auto; width: 100%; max-width: 720px; }
+.title-teaser-video {
+  display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(90, 230, 210, 0.12);
+}
+.title-teaser-caption { margin: 8px 0 0; font-size: 14px; color: #ffd866; text-align: center; letter-spacing: 0.02em; }
+@media (max-width: 640px) {
+  .title-teaser { margin-bottom: 12px; }
+  .title-teaser-video { border-radius: 8px; }
+}
+/* Phones held sideways: keep the teaser clear of the stick and the A/B buttons */
+@media (orientation: landscape) and (max-height: 500px) {
+  .title-teaser { max-width: min(400px, calc(100vw - 460px)); min-width: 280px; }
+}

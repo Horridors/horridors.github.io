@@ -43,7 +43,7 @@
       href="https://fonts.googleapis.com/css2?family=Creepster&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=142" />
+    <link rel="stylesheet" href="./styles.css?v=143" />
   </head>
   <body>
     <div id="game-root">
@@ -327,7 +327,12 @@
         <!-- Overlay: title screen -->
         <div id="overlay-title" class="overlay">
           <div class="overlay-content">
-            <img src="./characters/cast-poster.png" alt="Horridors cast" class="title-cast-poster" />
+            <figure class="title-teaser">
+              <video id="title-teaser-video" class="title-teaser-video" controls playsinline preload="none" poster="./teaser/teaser-poster.jpg" aria-label="Horridors 2 teaser video">
+                <source src="./teaser/horridors-2-teaser.mp4" type="video/mp4" />
+              </video>
+              <figcaption class="title-teaser-caption">Watch the Horridors 2 teaser</figcaption>
+            </figure>
             <div class="title-brand"><img src="./logo.png" alt="HORRIDORS" class="title-brand-logo" width="2048" height="597" /></div>
             <div class="title-sub">Level 1 — The Red Keycard Hall</div>
             <div class="title-body">
@@ -1296,12 +1301,13 @@
     <script src="./props.js"></script>
     <script src="./difficulty.js"></script>
     <script src="./save.js"></script>
-    <script src="./hints.js?v=142"></script>
+    <script src="./hints.js?v=143"></script>
+    <script src="./teaser.js?v=143"></script>
     <script src="./certificate.js"></script>
-    <script src="./h3d.js?v=142"></script>
-    <script src="./h3d-levels.js?v=142"></script>
-    <script src="./fp-view.js?v=142"></script>
-    <script src="./game.js?v=142" type="module"></script>
+    <script src="./h3d.js?v=143"></script>
+    <script src="./h3d-levels.js?v=143"></script>
+    <script src="./fp-view.js?v=143"></script>
+    <script src="./game.js?v=143" type="module"></script>
     <script src="./level2.js" type="module"></script>
     <script src="./level3.js" type="module"></script>
     <script src="./level4.js" type="module"></script>
