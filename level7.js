@@ -65,12 +65,8 @@
   const cutscene = {
     active: false, page: 0,
     pages: [
-      { title: 'Blacky Pants',
-        text: 'He lurches out of the boiler room — all triangular head, tiny fangs, scribbled-black trousers. He has been watching us the whole time.' },
-      { title: 'Chester\'s plan',
-        text: 'Grabpack upgraded. It can pull from four elemental pylons in the arena. Use the right element, in the right order, and he\'ll go down.' },
-      { title: 'The order',
-        text: 'FIRE first — soften his scribbles.\nTHUNDER — stun his big grin.\nEARTH — make him mossy.\nWATER — he\'ll be full-moss and harmless.' },
+      { title: 'Two rounds',
+        text: 'Round 1: hit Blacky Pants with FIRE, then THUNDER, then EARTH, then WATER.\nRound 2: he shakes off the moss and moves the pylons. Same order again, find where they went.' },
       { title: 'Controls',
         text: 'Stand ON a matching pylon to charge. When the pylon\'s bar fills, press its number key (1-4) on keyboard, or the A button on touch, to fire. Go in order. Three hits and you\'re out.' },
     ],
@@ -267,6 +263,17 @@
   function shootElement(elId) {
     if (state.boss.state !== 'ready') return;
     const expected = currentExpectedId();
+    // v1.5.0: a second press of the element that just landed is ignored, never punished
+    const prevEl = ELEMENTS[state.boss.stage - 1];
+    if (expected !== elId && prevEl && prevEl.id === elId && (performance.now() / 1000 - (state.lastHitT || 0)) < 2) return;
+    // and on Easy a wrong element just gets a reminder, the order is kept
+    const _dW = (window.__difficulty && window.__difficulty.get()) || {};
+    if (expected !== elId && _dW.id === 'easy') {
+      sfx('wrong');
+      const want = ELEMENTS[state.boss.stage];
+      speak('Not that one. Next is ' + (want ? want.label : '') + '.', 2200);
+      return;
+    }
     if (expected !== elId) {
       sfx('wrong');
       speak('WRONG ELEMENT! Reset the order.', 2400);
@@ -300,10 +307,36 @@
     if (!el || el.id !== elId) return;
     state.objectives.find(o => o.id === elId).done = true;
     state.boss.stage++;
+    state.lastHitT = performance.now() / 1000;
     state.boss.mossLevel = Math.min(4, state.boss.stage);
     state.boss.shake = 1.2;
     state.screenFlash = 0.6;
     sfx('bossHit');
+    if (state.boss.stage >= ELEMENTS.length && (state.round || 1) < 2) {
+      // v1.5.0: Round 2. He shakes off the moss and stomps the pylons into new places.
+      state.boss.state = 'stunned';
+      sfx('win');
+      speak('He\'s full of moss... wait. He\'s shaking it off!', 2600);
+      setTimeout(() => {
+        const goRound2 = () => {
+          state.round = 2;
+          movePylons();
+          state.boss.stage = 0; state.boss.mossLevel = 0; state.boss.state = 'ready'; state.boss.shake = 0;
+          state.objectives.forEach(o => o.done = false);
+          state.charge = null; state.chargeAmt = 0;
+          projectiles.length = 0; bossZaps.length = 0; bossPunchCd = 2.5;
+          justPressed.clear();
+          state.run = (state.run || 0) + 1;            // the 3D view builds the room afresh with the pylons in their new places
+          state.scene = 'play';
+          if (window.HorridorsTasks) window.HorridorsTasks.refresh('l7', l7DoneIds);
+          speak(`Round 2! FIRE first again. Find the red pylon, then ${fireWord(1)}.`, 3600);
+        };
+        state.scene = 'story';
+        if (window.HorridorsCut) window.HorridorsCut.play('l7mid', { onDone: goRound2, lastLabel: 'Round 2' });
+        else goRound2();
+      }, 2400);
+      return;
+    }
     if (state.boss.stage >= ELEMENTS.length) {
       state.boss.state = 'defeated';
       sfx('win');
@@ -323,6 +356,16 @@
       speak(`Nice hit! Next: ${next.label}.`, 2400);
     }
   }
+
+  // v1.5.0: Round 2 moves every pylon to a different corner
+  const PYLON_HOME = PYLONS.map(p => ({ x: p.x, y: p.y }));
+  function movePylons() {
+    const spots = PYLON_HOME.map(q => ({ x: q.x, y: q.y }));
+    // fire -> water's corner, thunder -> earth's, earth -> thunder's, water -> fire's (nobody stays put)
+    const order = [3, 2, 1, 0];
+    PYLONS.forEach((p, k) => { p.x = spots[order[k]].x; p.y = spots[order[k]].y; });
+  }
+  function homePylons() { PYLONS.forEach((p, k) => { p.x = PYLON_HOME[k].x; p.y = PYLON_HOME[k].y; }); }
 
   function bossPunch() {
     const sx = state.boss.x + state.boss.w/2, sy = state.boss.y + state.boss.h/2;
@@ -447,7 +490,7 @@
         if (state.hp <= 0) {
           speak('Knocked down. Restarting the fight.', 2400);
           state.hp = maxHearts();          // every heart comes back, shop extras included
-          state.boss.stage = 0; state.boss.mossLevel = 0;
+          state.boss.stage = 0; state.boss.mossLevel = 0;   // in Round 2 you stay in Round 2
           state.objectives.forEach(o => o.done = false);
           player.x = WORLD_W/2 - 11; player.y = ARENA.y2 - 80;
         } else speak(`Ouch! ${state.hp} hits left.`, 1600);
@@ -505,7 +548,7 @@
   }
   function registerTasks() {
     if (!window.HorridorsTasks) return;
-    window.HorridorsTasks.setLevel('l7', 'Level 7 — Elements', [
+    window.HorridorsTasks.setLevel('l7', 'Level 7: Elements (2 rounds)', [
       { id: 'fire',    label: '🔥 Fire first' },
       { id: 'thunder', label: '⚡ Then Thunder' },
       { id: 'earth',   label: '🌱 Then Earth' },
@@ -730,7 +773,7 @@
     ctx.fillRect(0, 0, VIEW_W, 30);
     ctx.font = '700 13px system-ui, sans-serif';
     ctx.textBaseline = 'middle';
-    const nameTxt = 'LEVEL 7: BLACKY PANTS';
+    const nameTxt = 'LEVEL 7: BLACKY PANTS  ROUND ' + (state.round || 1) + ' OF 2';
     const hitTxt = `Hits ${Math.min(4, state.boss.stage)} / 4`;
     const nHearts = Math.max(3, maxHearts(), state.hp);
     const nameW = ctx.measureText(nameTxt).width, gapW = 18, hitW = ctx.measureText(hitTxt).width, heartsW = nHearts * 22;
@@ -897,6 +940,7 @@
   function resetL7State() {
     state.run = (state.run || 0) + 1;          // tells the 3D view to build the room afresh
     state.scene = 'play';
+    state.round = 1; homePylons();
     state.boss.stage = 0; state.boss.mossLevel = 0; state.boss.state = 'ready';
     state.boss.x = WORLD_W/2 - 70; state.boss.y = ARENA.y1 + 180;
     state.boss.vx = 1; state.boss.shake = 0;

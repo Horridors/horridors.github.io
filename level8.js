@@ -31,7 +31,7 @@
     victory: false,
     run: 0,       // goes up each time the fight is set up again (the 3D view rebuilds the pit when it changes)
     objectives: [
-      { id: 'fight',  text: 'Defeat every Horridor in the arena', done: false },
+      { id: 'fight',  text: 'Win all 3 rounds against the Horridors', done: false },
       { id: 'cage',   text: 'Break open Mum\'s cage (E ×3)',      done: false },
       { id: 'mother', text: 'Free Mum and escape',                 done: false },
     ],
@@ -86,16 +86,8 @@
   const cutscene = {
     active: false, page: 0,
     pages: [
-      { title: 'The last door',
-        text: 'The staff door groans open. Beyond it — a pit. A cold, stone pit deep under the day care. The air smells like old biscuits and rust.' },
-      { title: 'The final pit',
-        text: 'Four champions wait. Drip twitches at the edge. Ex Preshon looms, shadow pooling around him. Socky Shok snaps her fingers with a crackle. And at the centre — Exlena the librarian, meaner than ever. Tougher than ever. The real final boss.' },
-      { title: 'Mum',
-        text: 'In the middle, a rusty cage. And inside the cage — Mum. She\'s tired but she stands up when she sees Chester. She mouths one word through the bars: "Run." Chester shakes his head. Not this time.' },
-      { title: 'Not alone',
-        text: 'Thistle is beside Chester, star glowing. Inky Bin has rolled up behind them, splashing ink in loops of excitement. This is what the three of them have been training for.' },
-      { title: 'The plan',
-        text: 'Three of us — four of them. Each Horridor takes real hits now. Drip and Socky are dangerous, Ex Preshon throws heavy shadow orbs, and Exlena will call more Drips when she weakens. Stay moving. Save coins for upgrades next time you see a shop.' },
+      { title: 'Three rounds',
+        text: 'Round 1: Drip and Socky Shok.\nRound 2: Ex Preshon.\nRound 3: Exlena, the final boss. When she gets weak she calls more Drips.\nIf you get knocked down, only that round starts again.' },
       { title: 'Controls',
         text: 'Arrows / WASD to move. A / E to punch. B / Space to fire a Grabpack element (stronger, auto-aims at nearest Horridor). Keyboard: 1=Fire, 2=Thunder, 3=Earth, 4=Water. Get close to the cage and press A / E to bash it open. X / Esc returns to level select.' },
     ],
@@ -483,7 +475,33 @@
     // Check if all dead — only count it as victory if the full wave has spawned
     const anyAlive = enemies.some(x => !x.dead);
     const allWavesSpawned = waveIdx >= WAVE_QUEUE.length;
-    if (!anyAlive && allWavesSpawned) {
+    if (!anyAlive && allWavesSpawned && (state.round || 1) < ROUNDS.length) {
+      // Round won. Breathe, play the next scene, then bring in the next round.
+      const nextRound = (state.round || 1) + 1;
+      speak(nextRound === 2 ? 'Round 1 won. Something is coming...' : 'Round 2 won. The ground is shaking...', 2400);
+      state.hitCd = 99;            // nobody gets hurt while the round ends
+      setTimeout(() => {
+        const go = () => {
+          enemies.length = 0; projectiles.length = 0;
+          exlenaMinionsSpawned = false;
+          loadRound(nextRound);
+          const first = WAVE_QUEUE[0];
+          enemies.push(makeEnemy(first.kind, first.x, first.y));
+          waveIdx = 1; waveTimer = 0;
+          state.hp = state.maxHp; state.hitCd = 2;     // a fresh start each round
+          player.x = ARENA.x1 + 200; player.y = ARENA.y2 - 120;
+          thistle.trail = []; inkybin.trail = [];
+          justPressed.clear();
+          state.run = (state.run || 0) + 1;            // the 3D view sets the pit up again
+          state.scene = 'play';
+          speak('Round ' + nextRound + ' of 3. ' + ENEMY_DEFS[first.kind].name + '!', 2400);
+        };
+        if (state.scene !== 'play') return;
+        state.scene = 'story';
+        if (window.HorridorsCut) window.HorridorsCut.play('l8r' + nextRound, { onDone: go, lastLabel: 'Round ' + nextRound });
+        else go();
+      }, 2600);
+    } else if (!anyAlive && allWavesSpawned) {
       state.objectives[0].done = true;
       // Paced victory sequence: breathe, then prompt
       speak('The last Horridor falls...', 2200);
@@ -509,8 +527,8 @@
     speak('Down! Shake it off. Regrouping...', 2000);
     state.hp = state.maxHp;
     state.hitCd = 2;
-    // Rebuild enemies (full heal) — keep the challenge fresh
-    spawnEnemies();
+    // v1.5.0: only the round you are on starts again, never the whole fight
+    spawnEnemies(true);
     state.cageBroken = 0;
     state.objectives.forEach(o => o.done = false);
     player.x = ARENA.x1 + 200; player.y = ARENA.y2 - 120;
@@ -550,19 +568,29 @@
   // Staged wave queue: enemies arrive one at a time, well-spread, so Chester isn't
   // overwhelmed. Each entry: {kind, x, y}. They spawn on a timer AND whenever the
   // arena has fewer than MAX_ACTIVE alive enemies.
-  const WAVE_QUEUE = [
-    { kind: 'drip',   x: WORLD_W/2 - 520, y: ARENA.y1 + 480 },
-    { kind: 'expre',  x: WORLD_W/2 + 480, y: ARENA.y1 + 200 },
-    { kind: 'socky',  x: WORLD_W/2 - 480, y: ARENA.y1 + 200 },
-    { kind: 'exlena', x: WORLD_W/2 + 20,  y: ARENA.y1 + 160 },
+  // v1.5.0: the final fight comes in three rounds, with a picture-book scene between them.
+  // Round 1: Drip and Socky Shok. Round 2: Ex Preshon (with a Drip). Round 3: Exlena.
+  const ROUNDS = [
+    [ { kind: 'drip',   x: WORLD_W/2 - 520, y: ARENA.y1 + 480 },
+      { kind: 'socky',  x: WORLD_W/2 + 480, y: ARENA.y1 + 200 } ],
+    [ { kind: 'expre',  x: WORLD_W/2 + 480, y: ARENA.y1 + 200 },
+      { kind: 'drip',   x: WORLD_W/2 - 520, y: ARENA.y1 + 480 } ],
+    [ { kind: 'exlena', x: WORLD_W/2 + 20,  y: ARENA.y1 + 160 } ],
   ];
+  const WAVE_QUEUE = [];         // the current round's queue
+  function loadRound(n) {
+    state.round = n;
+    WAVE_QUEUE.length = 0;
+    for (const w of ROUNDS[n - 1]) WAVE_QUEUE.push(w);
+  }
   const MAX_ACTIVE = 2;          // never more than 2 alive at once (until Exlena's minions)
   const NEXT_WAVE_DELAY = 6.5;   // seconds between auto-spawns when slot is open
   let waveIdx = 0, waveTimer = 0;
 
-  function spawnEnemies() {
+  function spawnEnemies(keepRound) {
     enemies.length = 0;
     exlenaMinionsSpawned = false;
+    loadRound(keepRound && state.round ? state.round : 1);
     waveIdx = 0; waveTimer = 0;
     // Seed the fight with the easiest enemy only — the rest arrive in waves.
     const first = WAVE_QUEUE[0];
@@ -1070,7 +1098,9 @@
     return hudClear;
   }
   function horridorsLeft() {
-    return enemies.filter(e => !e.dead).length + Math.max(0, WAVE_QUEUE.length - waveIdx);
+    let later = 0;
+    for (let r = (state.round || 1); r < ROUNDS.length; r++) later += ROUNDS[r].length;
+    return enemies.filter(e => !e.dead).length + Math.max(0, WAVE_QUEUE.length - waveIdx) + later;
   }
 
   function drawHUD() {
@@ -1085,7 +1115,7 @@
     ctx.font = '700 13px system-ui, sans-serif';
     ctx.textBaseline = 'middle';
     const totalLeft = horridorsLeft();
-    const nameTxt = 'LEVEL 8: THE FINAL MATCH';
+    const nameTxt = 'LEVEL 8: THE FINAL MATCH  ROUND ' + (state.round || 1) + ' OF 3';
     const leftTxt = totalLeft > 0 ? `Horridors left: ${totalLeft}` : (state.motherFreed ? 'Mum is free' : 'All down');
     const nameW = ctx.measureText(nameTxt).width, gapW = 18, leftW = ctx.measureText(leftTxt).width, heartsW = state.maxHp * 20;
     const tx0 = VIEW_W / 2 - (nameW + gapW + leftW + gapW + heartsW) / 2;
@@ -1243,6 +1273,7 @@
     mother.x = cage.x + cage.w/2 - 25; mother.y = cage.y + 36; mother.freed = false;
     projectiles.length = 0;
     buildWorld();
+    state.round = 1;
     spawnEnemies();
   }
 
