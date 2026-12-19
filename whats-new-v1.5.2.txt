@@ -1,0 +1,1 @@
+Fixed: on Level 1, standing next to the treasure chest now always lets you open it. Before, the scanner by the door could steal the button press.

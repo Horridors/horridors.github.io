@@ -811,7 +811,7 @@ function nearestInteractable() {
   const sx = scanner.x + scanner.w/2, sy = scanner.y + scanner.h/2;
   const sdx = sx - cx, sdy = sy - cy;
   const sd = sdx*sdx + sdy*sdy;
-  if (!(fpPick && state.doorsOpen.scanner) && sd < R2 && score(sdx, sdy, sd) < bestD) { bestD = score(sdx, sdy, sd); best = { kind: 'scanner', ref: scanner }; }
+  if (!state.doorsOpen.scanner && sd < R2 && score(sdx, sdy, sd) < bestD) { bestD = score(sdx, sdy, sd); best = { kind: 'scanner', ref: scanner }; }
 
   return best;
 }
