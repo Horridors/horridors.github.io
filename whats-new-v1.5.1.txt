@@ -1,0 +1,1 @@
+Fixed: on an upright phone the story words now sit under the picture instead of covering it, and the picture is bigger.

@@ -95,3 +95,13 @@
 @media (prefers-reduced-motion: reduce) {
   .hcut *, .hcut *::before, .hcut *::after { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; }
 }
+
+/* v1.5.0: upright phones. The picture sits at the top and the words box sits underneath it. */
+.hcut.portrait .hcut-stage { background: #07040b; }
+.hcut.portrait .hcut-bgwrap, .hcut.portrait .hcut-fx, .hcut.portrait .hcut-cast, .hcut.portrait .hcut-shade {
+  inset: auto; left: var(--pl); top: var(--pt); width: var(--cw); height: var(--ph); overflow: hidden; }
+.hcut.portrait .hcut-shade { background: radial-gradient(ellipse at 50% 40%, rgba(0,0,0,0) 60%, rgba(0,0,0,0.4) 100%); }
+.hcut.portrait .hcut-cap { left: 4%; right: 4%; bottom: auto; top: calc(var(--pt) + var(--ph) + 16px); }
+.hcut.portrait .hcut-skip { top: 14px; right: 14px; font-size: 15px; }
+.hcut.portrait .hcut-howto { left: 17%; right: 17%; top: 6%; }
+.hcut.portrait .hcut-elements { gap: calc(var(--u) * 1.6); }

@@ -190,10 +190,32 @@
     if (!root) return;
     const st = root.querySelector('.hcut-stage');
     const W = window.innerWidth, H = window.innerHeight;
+    const cap = root.querySelector('.hcut-cap');
+    // v1.5.0: upright phones get their own layout. The picture is bigger and the words sit underneath it, never on top.
+    const portrait = W / H < 1;
+    root.classList.toggle('portrait', portrait);
+    if (portrait) {
+      const cw = W * 1.4, ph = cw * 9 / 16;              // wider than the screen, the edges are trimmed (characters are pulled in to stay in view)
+      const tu = Math.min(W * 0.009, 5);                   // size unit for the words
+      const capH = tu * 38;                                 // roughly how tall the words box is
+      const pt = Math.max(56, (H - (ph + 16 + capH)) / 2);
+      st.style.width = W + 'px'; st.style.height = H + 'px';
+      st.style.setProperty('--u', (ph / 100) + 'px');
+      st.style.setProperty('--cw', cw + 'px'); st.style.setProperty('--ph', ph + 'px');
+      st.style.setProperty('--pl', ((W - cw) / 2) + 'px'); st.style.setProperty('--pt', pt + 'px');
+      if (cap) cap.style.setProperty('--u', tu + 'px');
+      placeCast();
+      return;
+    }
+    if (cap) cap.style.removeProperty('--u');
+    placeCast();
     let w = W, h = W * 9 / 16; if (h > H) { h = H; w = H * 16 / 9; }
     st.style.width = w + 'px'; st.style.height = h + 'px';
     st.style.setProperty('--u', (h / 100) + 'px');
   }
+  // on upright phones the sides of the picture are trimmed, so characters are moved in towards the middle
+  function castX(x) { return root && root.classList.contains('portrait') ? 50 + (x - 50) * 0.74 : x; }
+  function placeCast() { if (!root) return; root.querySelectorAll('.hcut-ch').forEach((w) => { w.style.left = castX(+w.dataset.x) + '%'; }); }
   function preload(scene) {
     const urls = new Set();
     for (const s of scene) { urls.add(BASE + 'bg-' + s.bg + '.jpg'); for (const c of s.chars || []) urls.add(BASE + c.c + '.webp'); }
@@ -257,7 +279,7 @@
     const cast = root.querySelector('.hcut-cast'); cast.innerHTML = '';
     (s.chars || []).forEach((ch, k) => {
       const w = el('div', 'hcut-ch in-' + (ch.in || 'none') + ' an-' + (ch.anim || 'none') + (ch.dim ? ' dim' : '') + (ch.moss ? ' moss' : ''), cast);
-      w.style.left = ch.x + '%'; w.style.bottom = ch.b + '%'; w.style.height = ch.h + '%'; w.style.zIndex = String(ch.z || (10 + k));
+      w.dataset.x = ch.x; w.style.left = castX(ch.x) + '%'; w.style.bottom = ch.b + '%'; w.style.height = ch.h + '%'; w.style.zIndex = String(ch.z || (10 + k));
       w.style.animationDelay = (ch.delay || 0) + 's';
       const im = el('img', null, w); im.src = BASE + ch.c + '.webp'; im.alt = NAMES[ch.c] || ''; im.draggable = false;
       if (ch.flip) im.style.transform = 'scaleX(-1)';
