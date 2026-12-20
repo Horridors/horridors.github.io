@@ -1,0 +1,5 @@
+Fixed: on phones the walking stick and the buttons no longer sit on top of puzzles and pop-ups, so the picture puzzle and the locks can be tapped properly.
+Fixed: puzzles and locks now fit on a phone screen without scrolling.
+Fixed: Level 2 furniture no longer pokes through walls, and the pressure gauges stand up straight and turn to face you in first person.
+Fixed: in Level 5 the sign and lights over Thistle's cell sit on a board, and the LOCKED sign no longer covers Thistle.
+Tidied: Drip is now called Drip everywhere.

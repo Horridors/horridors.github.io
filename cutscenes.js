@@ -135,7 +135,7 @@
       { bg: 'pit', kb: 'in', fx: ['dark', 'shake'], chars: [{ c: 'exlena', x: 58, b: 2, h: 82, in: 'up', anim: 'sway' }],
         who: 'exlena', text: 'You will NEVER take her home!' },
       { bg: 'pit', kb: 'out', chars: [{ c: 'chester', x: 22, b: 2, h: 60, anim: 'bob' }, { c: 'exlena', x: 74, b: 2, h: 66, anim: 'sway' }],
-        text: 'Round 3! Exlena, the meanest Horridor of all. When she gets weak, she calls the Drips to help her.' },
+        text: 'Round 3! Exlena, the meanest Horridor of all. When she gets weak, she calls her Drip scouts to help her.' },
     ],
     ending: [
       { bg: 'pit', kb: 'in', fx: ['warm', 'hearts'], chars: [{ c: 'mum', x: 46, b: 2, h: 76, in: 'fade' }, { c: 'chester', x: 58, b: 2, h: 56, in: 'right', anim: 'bob' }],

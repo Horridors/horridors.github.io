@@ -278,11 +278,13 @@
     ], 10);
 
     // === Furniture (each is a wall + furniture marker) ===
+    // Nothing may stand across the hub walls that carry on inside the rooms (x 1110..1120 and 1280..1290 in the
+    // Pipe Room, y 760..770 and 930..940 in the other two): in first person those walls cut the furniture in half.
     // Aquarium Room furniture
     addFurn('aq_tank_big',  aq.left + 40,  aq.top + 40,  140, 80, 'tank',    { label: 'big fish tank', note: 'A hand-written sticker: “Do not overfeed Inky Bin.”' });
     addFurn('aq_tank_small',aq.left + 220, aq.top + 40,  80,  60, 'tank',    { label: 'tiny tank (empty)', note: 'Dried coral. Something shiny tumbles out.' });
     addFurn('aq_shelf',     aq.left + 40,  aq.top + 200, 200, 26, 'shelf_aq',{ label: 'supply shelf' });
-    addFurn('aq_cabinet',   aq.left + 280, aq.top + 180, 90,  100, 'cabinet', { label: 'cleaning cabinet' });
+    addFurn('aq_cabinet',   aq.left + 300, aq.top + 100, 90,  100, 'cabinet', { label: 'cleaning cabinet' });
     addFurn('aq_barrel',    aq.left + 80,  aq.top + 290, 44,  44, 'barrel',  { label: 'bucket', repeat: true });
     addFurn('aq_book',      aq.left + 180, aq.top + 300, 48,  14, 'book',    { label: 'soggy notebook' });
     // Pipe Room furniture
@@ -290,8 +292,8 @@
     addFurn('pr_pump',      pr.left + 280, pr.top + 40,  90,  70, 'pump',    { label: 'rusty pump' });
     addFurn('pr_wheel',     pr.left + 40,  pr.top + 150, 60,  60, 'wheel',   { label: 'pipe wheel', action: 'cipher' });
     addFurn('pr_panel',     pr.left + 180, pr.top + 180, 110, 36, 'panel_blue', { label: 'warning panel', repeat: true });
-    addFurn('pr_locker',    pr.left + 320, pr.top + 200, 60,  110, 'locker',  { label: 'tool locker', repeat: true });
-    addFurn('pr_gauge',     pr.left + 130, pr.top + 260, 50,  50, 'gauge_blue', { label: 'blue pressure gauge', action: 'gaugeBlue' });
+    addFurn('pr_locker',    pr.left + 350, pr.top + 200, 60,  110, 'locker',  { label: 'tool locker', repeat: true });
+    addFurn('pr_gauge',     pr.left + 115, pr.top + 260, 50,  50, 'gauge_blue', { label: 'blue pressure gauge', action: 'gaugeBlue' });
     // Control Room furniture
     addFurn('cr_panel',     cr.left + 40,  cr.top + 40,  300, 40, 'panel_big', { label: 'main control panel', action: 'valve' });
     addFurn('cr_console',   cr.left + 40,  cr.top + 110, 100, 80, 'console', { label: 'computer console' });
@@ -1880,7 +1882,7 @@
       if (squidley.active) {
         if (!drip.fleeing) {
           drip.fleeing = true;
-          speak('Inky Bin flashes bright — the Drip recoils, hissing.', 3000);
+          speak('Inky Bin flashes bright — Drip recoils, hissing.', 3000);
           // Unlock the comic cutscene the FIRST time this happens
           unlockCollectible('comic1');
         }
@@ -1899,7 +1901,7 @@
           // Aggression shortens respawn cooldown (Extreme = ~5s, Easy = ~11s)
           const _d3 = (window.__difficulty && window.__difficulty.get()) || { aggroMul: 1 };
           drip.respawnCooldown = 8 / Math.max(0.5, _d3.aggroMul);
-          speak('The Drip slinks back into the pipes.', 2600);
+          speak('Drip slinks back into the pipes.', 2600);
         }
         // No damage while fleeing
       } else {
@@ -1987,8 +1989,8 @@
     if (state.scene === 'play' && drip.active) {
       const d = Math.hypot(drip.x - px, drip.y - py);
       threats.push({ x: drip.x, y: drip.y, color: drip.fleeing ? '#9fe8c0' : '#ff4a5a' });
-      if (drip.fleeing) { if (d < 420) warn = 'Inky Bin scared the Drip away'; }
-      else if (d < 520) warn = 'The Drip is ' + (d < 300 ? 'close, ' : '') + FPH.where(P, drip.x, drip.y) + (state.hasFlashlight && state.flashlightOn ? '. Shine your light at it' : '. Keep moving');
+      if (drip.fleeing) { if (d < 420) warn = 'Inky Bin scared Drip away'; }
+      else if (d < 520) warn = 'Drip is ' + (d < 300 ? 'close, ' : '') + FPH.where(P, drip.x, drip.y) + (state.hasFlashlight && state.flashlightOn ? '. Shine your light at him' : '. Keep moving');
     }
     FPH.hud({ bounds: FP_MAP.bounds, rects, doors: [], player: P, goal: state.scene === 'play' ? L2_3D.guide : null, threats, warn, time: FPH.time() });
   }
@@ -2229,7 +2231,7 @@
   window.__horridorsProgress = window.__horridorsProgress || { collectibles: {} };
   const COLLECTIBLES = {
     comic1: {
-      title: 'Inky Bin vs. The Drip #1',
+      title: 'Inky Bin vs. Drip #1',
       sub: '“Lights Out, Sort Of” — the first time Inky Bin saved you.',
       show: showComic1,
     },

@@ -57,7 +57,7 @@
     socky:  'Socky Shok falls — the betrayer is down.',
     expre:  'Ex Preshon collapses in a puff of sadness.',
     exlena: 'Exlena roars one last time — the final boss is down.',
-    drip:   'The Drip scout pops with a splash.',
+    drip:   'A Drip scout pops with a splash.',
   };
   // Track whether Exlena has spawned her minion (phase 2 at 50% HP)
   let exlenaMinionsSpawned = false;

@@ -791,6 +791,13 @@ body {
     padding: 20px 16px;
   }
 }
+/* v1.11.1: short phone screens (or a phone held upright with the game turned sideways): slimmer panel padding
+   so end cards and notes need less scrolling. Kept here, early in the file, so panels with their own padding keep it. */
+@media (max-height: 480px), (max-width: 480px) {
+  .overlay-content {
+    padding: 14px 18px;
+  }
+}
 
 /* === v2 additions === */
 .hud-objective {
@@ -2045,9 +2052,21 @@ body.has-touch #touch-controls .touch-actions {
   .touch-btn.action { width: 84px; height: 84px; }
 }
 
-/* Don't let touch controls block overlay buttons */
+/* Don't let touch controls block overlay buttons.
+   v1.11.1: the two rules below never matched in landscape (the controls are added to <body>, the overlays live
+   inside the game frame, so they are not siblings), and the stick and buttons kept their own pointer-events.
+   shared-touch.js now sets body.overlay-open while any pop-up is showing: the walking stick and Jump step
+   aside, and Use stays only when it is clear of the pop-up panel (body.overlay-covers-a). */
 body.has-touch .overlay:not(.hidden) ~ #touch-controls { opacity: 0.35; pointer-events: none; }
 body.has-touch .overlay:not(.hidden) ~ #touch-controls .touch-btn[data-k="Escape"] { pointer-events: auto; opacity: 1; }
+body.has-touch.overlay-open #touch-controls .touch-stick,
+body.has-touch.overlay-open #touch-controls .touch-btn.action.b,
+body.has-touch.overlay-open.overlay-covers-a #touch-controls .touch-btn.action.a {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+body.has-touch.overlay-open #touch-controls .touch-actions { pointer-events: none !important; }
+body.has-touch.overlay-open:not(.overlay-covers-a) #touch-controls .touch-btn.action.a { pointer-events: auto !important; }
 
 /* ============================================================
    Portrait-orientation nudge (game is designed for landscape)
@@ -3912,4 +3931,89 @@ body.h3d-fp.fp-play.has-touch:not(.controls-hidden) #btn-mute {
 /* Phones held sideways: keep the teaser clear of the stick and the A/B buttons */
 @media (orientation: landscape) and (max-height: 500px) {
   .title-teaser { max-width: min(400px, calc(100vw - 460px)); min-width: 280px; }
+}
+
+/* ============================================================
+   v1.11.1: puzzle pop-ups on phones.
+   On a short phone screen the puzzle panels were taller than the screen, so pictures and the Try button
+   sat below the fold (and under the walking controls). Each puzzle panel now fits without scrolling:
+   smaller title and padding, and the Try and Back away buttons share one row.
+   Second clause: a phone held upright with the game turned sideways has a narrow, tall viewport.
+   ============================================================ */
+@media (max-height: 480px), (max-width: 480px) {
+  /* Level 1 picture lock */
+  .overlay-content.puzzle-panel { padding: 12px 18px; }
+  .puzzle-panel .puzzle-title { font-size: 24px; margin-bottom: 2px; }
+  .puzzle-panel .puzzle-sub { font-size: 13px; margin-bottom: 8px; }
+  .puzzle-panel .puzzle-sequence { margin-bottom: 10px; }
+  .puzzle-panel .puzzle-frames { gap: 10px; margin-bottom: 8px; }
+  .puzzle-panel .frame-btn { padding: 8px 6px; gap: 4px; }
+  .puzzle-panel .frame-btn svg { width: 40px; height: 40px; }
+  .puzzle-panel .puzzle-status { min-height: 18px; }
+  .puzzle-panel .btn-ghost { margin-top: 4px; }
+
+  /* shared shape for the dial puzzles: title, hint, dials, message, then [Try | Back away] on one row */
+  .overlay-content.combo-panel,
+  .overlay-content.code-panel,
+  .overlay-content.valve-panel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 10px;
+    align-items: center;
+    padding: 10px 16px;
+  }
+  .combo-panel > *, .code-panel > *, .valve-panel > * { grid-column: 1 / -1; }
+  .combo-panel > .combo-status, .code-panel > .code-status, .valve-panel > .valve-status { order: 1; margin: 2px 0 4px; min-height: 18px; font-size: 13px; }
+  .combo-panel > .btn-primary, .code-panel > .btn-primary, .valve-panel > .btn-primary { order: 2; grid-column: 1; padding: 10px 8px; font-size: 13px; letter-spacing: 0.06em; }
+  .combo-panel > .btn-ghost, .code-panel > .btn-ghost, .valve-panel > .btn-ghost { order: 2; grid-column: 2; margin-top: 0; padding: 10px 8px; }
+
+  /* Level 1 combination lock */
+  .combo-panel .combo-title { font-size: 24px; margin-bottom: 2px; }
+  .combo-panel .combo-sub { font-size: 13px; margin-bottom: 6px; }
+  .combo-panel .combo-dials { gap: 14px; margin-bottom: 4px; }
+  .combo-panel .dial { gap: 3px; padding: 5px 4px; }
+  .combo-panel .dial-btn { padding: 6px 22px; font-size: 20px; }   /* stays 48px tall: the touch rule keeps every button finger sized */
+  .combo-panel .dial-num { font-size: 28px; line-height: 1.1; }
+  .overlay-content.combo-panel { max-width: 560px; }                 /* wider, so the Easy hint lines stay on one line each */
+  .combo-panel .combo-sub > div { margin-top: 2px !important; }
+
+  /* Level 3 exit code */
+  .code-panel .code-title { font-size: 24px; margin-bottom: 2px; }
+  .code-panel .code-sub { margin-bottom: 4px; min-height: 0; }
+  .code-panel .code-wheels { gap: 12px; margin: 4px 0 4px; }
+  .code-panel .codewheel { gap: 3px; padding: 5px 5px; }
+  .code-panel .cw-btn { font-size: 16px; }
+  .code-panel .cw-num { font-size: 28px; line-height: 1.1; }
+
+  /* Level 2 control panel: each valve becomes one row (label on top, then left, number, right) */
+  .valve-panel .valve-title { font-size: 24px; margin-bottom: 2px; }
+  .valve-panel .valve-sub { font-size: 13px; margin-bottom: 8px; }
+  .overlay-content.valve-panel { padding: 10px 10px; }
+  .valve-panel .valve-wheels { gap: 6px; margin-bottom: 4px; flex-wrap: nowrap; }
+  .valve-panel .vwheel { flex: 1 1 0; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 2px; padding: 8px 2px; min-width: 0; }
+  .valve-panel .vwheel-label { flex: 0 0 100%; text-align: center; }
+  .valve-panel .vw-num { font-size: 30px; min-width: 30px; line-height: 1.1; }
+
+  /* Level 2 pipe sequencer */
+  .overlay-content.cipher-panel { padding: 10px 16px; }
+  .cipher-panel .cipher-title { font-size: 24px; margin-bottom: 2px; }
+  .cipher-panel .cipher-sub { font-size: 13px; margin-bottom: 8px; }
+  .cipher-panel .cipher-pipes { gap: 10px; margin-bottom: 8px; }
+  .cipher-panel .pipe-btn { padding: 6px; gap: 2px; }
+  .cipher-panel .pipe-btn svg { width: 40px; height: 40px; }
+  .cipher-panel .cipher-progress { margin-bottom: 4px; }
+  .cipher-panel .cipher-slot { width: 36px; height: 36px; font-size: 18px; }
+  .cipher-panel .cipher-status { min-height: 18px; margin-top: 2px; }
+  .cipher-panel .btn-ghost { margin-top: 4px; }
+}
+/* The very shortest phones (320 high): the dial arrows drop from 48px to 40px tall so the locks still fit. */
+@media (max-height: 340px) {
+  body.has-touch .overlay .combo-panel .dial-btn,
+  body.has-touch .overlay .code-panel .cw-btn { min-height: 40px; }
+  .combo-panel .combo-title, .code-panel .code-title { font-size: 20px; }
+}
+/* On a touch screen the last picture tapped kept its gold "hover" border, which looked like it was still
+   chosen after a wrong try. Only show the hover look where there is a real pointer to hover with. */
+@media (hover: none) {
+  .frame-btn:hover:not(:disabled):not(.flashing) { border-color: var(--border); color: var(--text-muted); transform: none; }
 }

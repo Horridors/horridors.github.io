@@ -453,6 +453,54 @@
     if (active) stick.classList.add('in-use');
     else        stick.classList.remove('in-use');
   }
+  // ---- Pop-up screens (puzzles, notes, shops, end cards):
+  //      the walking stick and the Jump button have no job while one is open, and they used to sit on top of
+  //      the pop-up and swallow taps meant for its buttons (the Level 1 picture puzzle could not be finished
+  //      on a small phone). body.overlay-open hides them. The Use button (it also closes notes and moves
+  //      stories on) stays only when it is clear of the pop-up panel; body.overlay-covers-a hides it otherwise.
+  function wireOverlayWatch() {
+    if (!isTouch || typeof MutationObserver === 'undefined') return;
+    const body = document.body;
+    let queued = false, wasOpen = false;
+    function shown(el) {
+      if (!el || el.classList.contains('hidden') || !el.getClientRects().length) return false;
+      const cs = getComputedStyle(el);
+      return cs.visibility !== 'hidden' && cs.display !== 'none';
+    }
+    function sync() {
+      queued = false;
+      let panels = null;
+      const list = document.querySelectorAll('.overlay:not(.hidden)');
+      for (let i = 0; i < list.length; i++) {
+        if (!shown(list[i])) continue;
+        if (!panels) panels = [];
+        panels.push(list[i].querySelector('.overlay-content') || list[i].firstElementChild || list[i]);
+      }
+      const open = !!panels;
+      let coversA = false;
+      if (open) {
+        const a = document.querySelector('#touch-controls .touch-btn.action.a');
+        const ar = a && a.getBoundingClientRect();
+        if (ar && ar.width) {
+          const pad = 8;
+          for (const pn of panels) {
+            const r = pn.getBoundingClientRect();
+            if (r.width && ar.left < r.right + pad && ar.right > r.left - pad && ar.top < r.bottom + pad && ar.bottom > r.top - pad) { coversA = true; break; }
+          }
+        }
+      }
+      if (open && !wasOpen) releaseAll();   // a finger resting on the stick must not keep Chester walking behind the pop-up
+      wasOpen = open;
+      body.classList.toggle('overlay-open', open);
+      body.classList.toggle('overlay-covers-a', open && coversA);
+    }
+    function queue() { if (!queued) { queued = true; requestAnimationFrame(sync); } }
+    new MutationObserver(queue).observe(body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style'] });
+    window.addEventListener('resize', queue);
+    window.addEventListener('orientationchange', queue);
+    sync();
+  }
+
   function wireStickFade() {
     if (!isTouch) return;
     const stick = document.querySelector('.touch-stick');
@@ -504,6 +552,7 @@
       buildUI();
       enable();
       wireStickFade();
+      wireOverlayWatch();
     }
   }
   if (document.readyState === 'loading') {

@@ -355,7 +355,8 @@
         if (L2_GAUGE[f.art]) {
           // a round dial on a post, tipped back so it can be read from above
           const [key, col] = L2_GAUGE[f.art];
-          const g = new THREE.Group(); g.position.set(cx * M, 1.42, cy * M); g.rotation.x = -0.62;
+          // (through Chester's eyes it stands upright at eye height instead, and turns to face him)
+          const g = new THREE.Group(); g.position.set(cx * M, h.fp ? 1.36 : 1.42, cy * M); g.rotation.order = 'YXZ'; g.rotation.x = h.fp ? -0.1 : -0.62;
           const house = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 0.16), new THREE.MeshStandardMaterial({ color: '#2a2a33', roughness: 0.7 })); house.castShadow = true; g.add(house);
           const ring = new THREE.Mesh(new THREE.CircleGeometry(0.47, 28), basic(col)); ring.position.z = 0.083; g.add(ring);
           const faceTex = canvasTexture(THREE, 256, 256, (c) => {
@@ -373,7 +374,7 @@
           const hub = new THREE.Mesh(new THREE.CircleGeometry(0.05, 12), basic('#1a1a22')); hub.position.z = 0.112; g.add(hub);
           h.add(g);
           const glow = h.glow(col, 2.6, { opacity: 0.45 }); h.put(glow, cx, cy + 20);
-          S.gauges.push({ key, needle, glow });
+          S.gauges.push({ key, needle, glow, g, cx, cy });
         } else if (f.art === 'wheel') {
           const g = new THREE.Group(); g.position.set(cx * M, 1.12, cy * M + 0.3); g.rotation.x = -0.55;
           rec.wheelMat = new THREE.MeshStandardMaterial({ color: '#d5a64e', roughness: 0.45, metalness: 0.4, emissive: '#7ee2a8', emissiveIntensity: 0 });
@@ -503,6 +504,11 @@
         const v = st.gaugeValues[g.key] || 0;
         g.needle.rotation.z = -((-135 + (v / 9) * 270) * Math.PI / 180);
         g.glow.material.opacity = 0.38 + 0.1 * Math.sin(t * 2 + v);
+        if (fp && Math.hypot(px - g.cx, py - g.cy) > 12) {
+          let d = Math.atan2(px - g.cx, py - g.cy) - g.g.rotation.y;
+          d = Math.atan2(Math.sin(d), Math.cos(d));
+          g.g.rotation.y += d * Math.min(1, 6 * (dt || 0.016));
+        }
       }
       for (const r of S.furn) {
         const f = r.f;
@@ -1258,6 +1264,13 @@
         h.box(b, cx, 0.05, z, w, 0.1, 0.1, '#5a4a68');
         return b;
       };
+      // Through Chester's eyes there is a gap between the top rail and the ceiling. A dark board fills it, so the
+      // cell number and the little lights sit on something solid instead of hanging in the air.
+      if (h.fp) {
+        const b = h.batch(), top = h.wallH || 2.6;
+        for (const c of L.CELLS) h.box(b, ((c.x1 + c.x2) / 2) * M, (2.245 + top) / 2, (c.y2 - 5) * M, (c.x2 - c.x1 - 20) * M, top - 2.245, 0.1, '#2e2638', null, '#2e2638');
+        h.mesh(b);
+      }
       L.CELLS.forEach((c, n) => {
         const cx = (c.x1 + c.x2) / 2;
         if (c === TC) return;
@@ -1277,7 +1290,7 @@
         S.bars = h.mesh(b, true);
         const n = L.CELLS.indexOf(TC);
         S.cellSign = h.label('CELL ' + (n + 1), { size: 0.3, color: '#ffe9a8' }); h.put(S.cellSign, tcx - 110, TC.y2 - 5, h.fp ? 2.36 : 2.62);
-        S.locked = h.label('LOCKED', { size: 0.34, color: '#ffb0a0', bg: 'rgba(60,14,24,0.85)' }); h.put(S.locked, tcx, TC.y2 - 5, 1.5);
+        S.locked = h.label('LOCKED', { size: 0.34, color: '#ffb0a0', bg: 'rgba(60,14,24,0.85)' }); h.put(S.locked, h.fp ? tcx + 110 : tcx, TC.y2 - 5, h.fp ? 2.36 : 1.5);      // (first person: up on the board, where it cannot cover Thistle or her signal)
         S.open = h.label('OPEN', { size: 0.4, color: '#b8ffc4', bg: 'rgba(16,60,26,0.85)' }); h.put(S.open, tcx, TC.y2 - 5, h.fp ? 2.36 : 2.62);
         // four little lights over the door, one for each stage of the pattern
         const N = (L.state.patternLen || [0, 0, 0, 0]).length;
