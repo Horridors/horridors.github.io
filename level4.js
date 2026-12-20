@@ -93,6 +93,7 @@
   function keyup(e) { keys.delete((e.key || '').toLowerCase()); }
   function blur() { keys.clear(); }
   const wasPressed = (...ks) => ks.some(k => justPressed.has(k));
+  const isDown = (...ks) => ks.some(k => keys.has(k));
 
   // ---------- Audio ----------
   let audioCtx = null, masterGain = null;
@@ -392,14 +393,25 @@
 
     // Movement
     let mx = 0, my = 0;
-    if (keys.has('a') || keys.has('arrowleft'))  mx -= 1;
-    if (keys.has('d') || keys.has('arrowright')) mx += 1;
-    if (keys.has('w') || keys.has('arrowup'))    my -= 1;
-    if (keys.has('s') || keys.has('arrowdown'))  my += 1;
-    if (mx !== 0 && my !== 0) { mx *= 0.7071; my *= 0.7071; }
-    if (mx !== 0 || my !== 0) {
-      player.lastMoveX = mx; player.lastMoveY = my;
-      player.facing = Math.atan2(my, mx);
+    const fp = fpOn();
+    if (wasPressed('v') && window.HorridorsFP && window.HorridorsFP.can(4)) window.HorridorsFP.toggle();
+    if (fp) {
+      // First person: walking is measured from the way Chester is looking (see fp-view.js).
+      const m = window.HorridorsFP.walk(player, dt, isDown);
+      mx = m.dx; my = m.dy;
+      player.fpMove = !!(mx || my);
+      if (player.fpMove) { player.lastMoveX = mx; player.lastMoveY = my; player.walkPhase = (player.walkPhase || 0) + dt * 9; }
+    } else {
+      if (keys.has('a') || keys.has('arrowleft'))  mx -= 1;
+      if (keys.has('d') || keys.has('arrowright')) mx += 1;
+      if (keys.has('w') || keys.has('arrowup'))    my -= 1;
+      if (keys.has('s') || keys.has('arrowdown'))  my += 1;
+      if (mx !== 0 && my !== 0) { mx *= 0.7071; my *= 0.7071; }
+      if (mx !== 0 || my !== 0) {
+        player.lastMoveX = mx; player.lastMoveY = my;
+        player.facing = Math.atan2(my, mx);
+      }
+      player.pitch = 0; player.fpMove = false;
     }
     moveWithCollision(player, mx * player.speed * dt, my * player.speed * dt);
     clampToWorld();
@@ -499,7 +511,7 @@
       // Candles
       let interacted = false;
       for (const c of candles) {
-        if (Math.hypot(player.x - c.x, player.y - c.y) < 50 && !c.lit) {
+        if (candleNear(c) && !c.lit) {
           if (!state.candleNoteRead) {
             speak('You need the candle order note first.', 2400);
             interacted = true;
@@ -537,6 +549,10 @@
         tryExit();
       }
     }
+
+    // First person: a small marker on the thing the Use button will act on, and the gold arrow over the next thing to do
+    L4_3D.mark = fp ? fpMark() : null;
+    L4_3D.guide = fp ? window.HorridorsFP.guide(l4Goal(), dt, fpDanger()) : null;
 
     // Check if hatch should unlock
     if (!furnaceHatch.unlocked && state.keys === state.totalKeys && state.candlePuzzleSolved) {
@@ -605,7 +621,7 @@
       }
     }
 
-    const _dL4 = (window.__difficulty && window.__difficulty.get()) || { speedMul: 1 };
+    const _dL4 = fpEase((window.__difficulty && window.__difficulty.get()) || { speedMul: 1 });
     if (expression.state === 'charge' || expression.state === 'blink') {
       const tx = player.x - expression.x;
       const ty = player.y - expression.y;
@@ -660,7 +676,7 @@
       const tx = player.x - exlena.x;
       const ty = player.y - exlena.y;
       const len = Math.hypot(tx, ty) || 1;
-      const _dE = (window.__difficulty && window.__difficulty.get()) || { speedMul: 1 };
+      const _dE = fpEase((window.__difficulty && window.__difficulty.get()) || { speedMul: 1 });
       const exSp = exlena.speed * _dE.speedMul;
       moveWithCollision(exlena, (tx / len) * exSp * dt, (ty / len) * exSp * dt);
     }
@@ -689,6 +705,76 @@
     document.getElementById('overlay-caught').classList.add('one-eye');      // Ex Preshon and Exlena each have one eye
     document.getElementById('overlay-caught').classList.remove('hidden');
   }
+
+  // ---------- First person (through Chester's eyes) ----------
+  // Everything here is switched off unless the first-person picture is really on screen,
+  // so the game from above plays exactly as before.
+  const FP_EASY_SLOW = 0.72;
+  function fpOn() { const f = window.HorridorsFP; return !!(f && f.active(4)); }
+  // First person on Easy: Chester cannot see behind him and turning takes a moment, so the two monsters come a little slower.
+  function fpEase(d) { return (fpOn() && window.HorridorsFP.tier() === 'easy') ? { speedMul: d.speedMul * FP_EASY_SLOW } : d; }
+  // Can Chester reach this candle? From above it is the old rule. In first person it is measured from the candle stand he can see, and a little further.
+  function candleNear(c) {
+    if (fpOn()) return Math.hypot(player.x + player.w / 2 - (c.x + c.w / 2), player.y + player.h / 2 - (c.y + 40)) < 85;
+    return Math.hypot(player.x - c.x, player.y - c.y) < 50;
+  }
+  function fpDanger() {
+    return (expression.spawned && expression.state === 'charge' && distance(player, expression) < 300) || (exlena.spawned && exlena.state === 'charge' && distance(player, exlena) < 300);
+  }
+  // What the Use button would act on from here (the same reaches as from above).
+  function fpMark() {
+    for (const c of candles) if (!c.lit && candleNear(c)) return { x: c.x + c.w / 2, y: c.y + 40, top: 1.95 };
+    if (!furnaceHatch.unlocked && rectIntersect({ x: player.x - 20, y: player.y - 20, w: player.w + 40, h: player.h + 40 }, furnaceHatch)) return { x: furnaceHatch.x + furnaceHatch.w / 2, y: furnaceHatch.y + furnaceHatch.h / 2, top: 0.6 };
+    return null;
+  }
+  // The next thing Chester needs to do, as a spot in the level (or null when there is nothing to point at).
+  function l4Goal() {
+    if (state.scene !== 'play') return null;
+    const mid = (r, key, top) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2, top: top || 1.5, key });
+    const key = (n) => { const it = items.find((q) => q.kind === 'key' && q.label === 'Key ' + n && !q.collected); return it ? mid(it, 'key' + n, 1.45) : null; };
+    const candle = (i) => { const c = candles[state.candleOrder[i]]; return { x: c.x + c.w / 2, y: c.y + 40, top: 2.75, key: 'candle' + i }; };
+    if (furnaceHatch.unlocked) return mid(furnaceHatch, 'hatch', 1.9);
+    // top chamber, then the storage rooms (right to left), then down to the furnace room
+    let g = key(1) || key(3);
+    if (g) return g;
+    if (!state.candleNoteRead) return mid(candleNote, 'note', 2.0);
+    g = key(2);
+    if (g) return g;
+    if (!state.candlePuzzleSolved && state.candleProgress < 2) return candle(state.candleProgress);
+    g = key(4);
+    if (g) return g;
+    if (!state.candlePuzzleSolved) return candle(state.candleProgress);
+    return mid(furnaceHatch, 'hatch', 1.9);
+  }
+  function fpHud() {
+    const FPH = window.HorridorsFP;
+    const px = player.x + player.w / 2, py = player.y + player.h / 2;
+    const cols = { upper: '#5a5a7c', middle: '#6a587a', lower: '#7a5248' };
+    const rects = [];
+    for (const k of Object.keys(CHAMBERS)) { const c = CHAMBERS[k]; rects.push({ x: c.x1, y: c.y1, w: c.x2 - c.x1, h: c.y2 - c.y1, color: cols[k] }); }
+    for (const st of STAIRS) rects.push({ x: st.x, y: st.y1, w: st.w, h: st.y2 - st.y1, color: '#8fa8ff' });
+    for (const o of obstacles) if (o.w <= 400 && o.h <= 400 && o.x > 120 && o.y > 120) rects.push({ x: o.x, y: o.y, w: o.w, h: o.h, color: '#1c1a26' });
+    const P = { x: px, y: py, facing: player.facing };
+    const threats = [];
+    let warn = null, warnD = Infinity;
+    if (state.scene === 'play' && expression.spawned) {
+      const ex = expression.x + expression.w / 2, ey = expression.y + expression.h / 2, d = Math.hypot(ex - px, ey - py), pushed = expression.state === 'recoil';
+      threats.push({ x: ex, y: ey, color: pushed ? '#ffd166' : '#ff4a5a' });
+      if (d < 480) { warnD = pushed ? d + 200 : d; warn = pushed ? 'Your torch is pushing Ex Preshon back' : 'Ex Preshon is ' + (d < 260 ? 'close, ' : '') + FPH.where(P, ex, ey) + (state.flashlightOn ? '. Shine your torch at him' : '. Turn your torch on'); }
+    }
+    if (state.scene === 'play' && exlena.spawned) {
+      const ex = exlena.x + exlena.w / 2, ey = exlena.y + exlena.h / 2, d = Math.hypot(ex - px, ey - py), pushed = exlena.state === 'recoil';
+      threats.push({ x: ex, y: ey, color: pushed ? '#ffd166' : '#ff6ab8' });
+      const dd = pushed ? d + 200 : d;
+      if (d < 480 && dd < warnD) warn = pushed ? 'Exlena is backing away from your key' : 'Exlena is ' + (d < 260 ? 'close, ' : '') + FPH.where(P, ex, ey) + (state.keys > 0 ? '. Look at her. She fears your key' : '. Run and find a key');
+    }
+    FPH.hud({ bounds: { x: 100, y: 100, w: WORLD_W - 200, h: CHAMBERS.lower.y2 - 80 }, rects, doors: [], player: P, goal: state.scene === 'play' ? L4_3D.guide : null, threats, warn, time: FPH.time() });
+  }
+  // Tell the player how the controls work whenever the view is switched during play.
+  window.addEventListener('horridors:view', (e) => {
+    if (!running || state.scene !== 'play') return;
+    speak(window.HorridorsFP.switchWords(!!(e.detail && e.detail.view === 'fp')), e.detail && e.detail.view === 'fp' ? 5200 : 2600);
+  });
 
   function tryExit() {
     if (!furnaceHatch.unlocked) {
@@ -1162,6 +1248,8 @@
 
     // Top-right objectives
     const lines = state.objectives.map(o => (o.done ? '✓ ' : '☐ ') + o.text);
+    // (first person: the little map sits here instead; the line at the top left already says what to do next)
+    if (!fpOn()) {
     ctx.save();
     ctx.font = '600 12px system-ui, sans-serif';
     let maxW = 0;
@@ -1179,6 +1267,7 @@
       ctx.fillText(lines[i], x + 10, y + 32 + i * 18);
     }
     ctx.restore();
+    }
 
     // Bottom-left status row
     ctx.save();
@@ -1195,10 +1284,11 @@
 
   // Everything the 3D view needs to draw this level. The game rules above stay exactly as they are.
   const L4_3D = { W: WORLD_W, H: WORLD_H, CHAMBERS, STAIRS, obstacles, items, coins, candles, candleNote, furnaceHatch,
-    player, expression, exlena, state };
+    player, expression, exlena, state, guide: null, mark: null };
 
   function render() {
     if (window.H3D && window.H3D.frame('l4', L4_3D)) {
+      if (window.HorridorsFP) { window.HorridorsFP.play(fpOn() && state.scene === 'play'); if (fpOn()) fpHud(); }
       ctx.clearRect(0, 0, VIEW_W, VIEW_H);     // the flat canvas stays on top, see-through, for the words and boxes
       drawHUD();
       return;
@@ -1449,7 +1539,7 @@
   };
   // Debug hook
   window.__level4 = {
-    state, player, expression, exlena, candles, items, obstacles, furnaceHatch,
+    state, player, expression, exlena, candles, items, obstacles, furnaceHatch, candleNote, goal: l4Goal,
     teleport: (x, y) => { player.x = x; player.y = y; },
     giveKeys: () => { state.keys = 4; for (const it of items) if (it.kind === 'key') it.collected = true; state.objectives.find(o=>o.id==='keys').done = true; },
     readNote: () => { candleNote.read = true; state.candleNoteRead = true; state.objectives.find(o=>o.id==='note').done = true; },

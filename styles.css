@@ -3729,7 +3729,7 @@ body.h3d-on.h3d-hud #game {
 
 
 /* =====================================================================
-   First-person trial (Chapter 1, Level 1)
+   First person (Chapter 1, every level)
    body.h3d-fp is switched on by the 3D engine only while the picture is
    being drawn through Chester's eyes. Without it nothing here shows.
    ===================================================================== */
@@ -3757,7 +3757,7 @@ body.h3d-on.h3d-hud #game {
   backdrop-filter: blur(var(--panel-blur));
 }
 #btn-view[aria-pressed="true"] { background: rgba(60, 140, 200, 0.35); color: #ffffff; }
-body.h3d-on.level-1 #btn-view { display: block; }
+body.h3d-on:is(.level-1, .level-2, .level-3, .level-4, .level-5, .level-6, .level-7, .level-8) #btn-view { display: block; }
 
 #fp-map, #fp-warn, .fp-turn { display: none; }
 body.h3d-fp #fp-map {
@@ -3770,6 +3770,8 @@ body.h3d-fp #fp-map {
   z-index: 20;
   pointer-events: none;
 }
+/* Level 8 writes "Next blast" at the top right of the picture: keep the map just under that line at every window size */
+body.h3d-fp.level-8 #fp-map { top: max(64px, 11.5%); }
 body.h3d-fp #fp-warn {
   display: block;
   position: absolute;
@@ -3859,11 +3861,11 @@ body.h3d-fp.fp-play.has-touch #fp-look {
 .fp-look-ind.l { left: 6px; }
 .fp-look-ind.r { right: 6px; }
 #fp-look.in-use .fp-look-base { border-color: #ffffff; }
-/* the Use button sits above the LOOK stick; Level 1 has no jump, so the B button rests */
+/* the Use button sits above the LOOK stick; Levels 1 to 7 have nothing on the B button, so it rests (Level 8 keeps it for the blast) */
 body.h3d-fp.fp-play.has-touch #touch-controls .touch-actions {
   bottom: calc(max(14px, env(safe-area-inset-bottom, 14px)) + clamp(120px, 34vh, 150px) + 10px);
 }
-body.h3d-fp.fp-play.has-touch.level-1 #touch-controls .touch-btn.action.b { display: none; }
+body.h3d-fp.fp-play.has-touch:is(.level-1, .level-2, .level-3, .level-4, .level-5, .level-6, .level-7) #touch-controls .touch-btn.action.b { display: none; }
 body.h3d-fp.fp-play.has-touch .touch-stick::after {
   content: 'WALK';
   position: absolute;
@@ -3885,9 +3887,14 @@ body.h3d-fp.fp-play.has-touch:not(.controls-hidden) #btn-mute {
 
 @media (max-width: 900px) and (max-height: 600px) {
   body.has-touch #btn-view { bottom: auto; top: 76px; left: calc(2% + 196px); font-size: 11px; padding: 5px 10px; }
+  /* phones, Levels 2 to 8: the View button joins the Clues / Tasks row so it never sits on a level's instruction line
+     (Level 1 keeps its place: its objective pill lives on that row) */
+  body.has-touch:not(.level-1) #btn-view { top: 46px; left: calc(2% + 222px); font-size: 10px; padding: 3px 8px; }
   body.h3d-fp #fp-map { top: 74px; right: 10px; width: 150px; height: 63px; }
   body.h3d-fp #fp-warn { font-size: 12px; padding: 5px 12px; top: max(108px, 28%); left: calc(50% - 40px); max-width: 52%; }
   body.h3d-fp .fp-turn { font-size: 34px; }
+  /* Level 8 writes "Next blast" at the top right: the map sits just under it, a touch smaller to clear the B button */
+  body.h3d-fp.level-8 #fp-map { top: 94px; width: 126px; height: 53px; }
 }
 
 /* v1.4.3: Horridors 2 teaser on the title screen (replaces the cast picture) */

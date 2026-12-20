@@ -1,0 +1,5 @@
+New: all of Chapter 1 can now be played in first person, through Chester's eyes. Levels 2 to 8 join Level 1.
+New: swap between first person and the view from above any time with the View button (or the V key on a computer).
+New: in first person a small map shows where you are, a gold arrow shows where to go next, and a warning tells you when something is behind you.
+New: on Easy in first person the Horridors and their zaps are slower, and Blacky Pants throws one punch at a time.
+The view from above plays exactly as before.

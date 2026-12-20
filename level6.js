@@ -68,6 +68,7 @@
   function keyup(e) { keys.delete((e.key || '').toLowerCase()); }
   function blur() { keys.clear(); }
   const wasPressed = (...ks) => ks.some(k => justPressed.has(k));
+  const isDown = (...ks) => ks.some(k => keys.has(k));
 
   // ---------- Audio ----------
   let audioCtx = null, masterGain = null;
@@ -350,7 +351,8 @@
     const dx = tx - sx, dy = ty - sy;
     const d = Math.hypot(dx, dy) || 1;
     const _dL6 = (window.__difficulty && window.__difficulty.get()) || { speedMul: 1 };
-    const spd = 210 * _dL6.speedMul;
+    // First person on Easy: Chester cannot see a zap coming from behind, so they fly a little slower.
+    const spd = 210 * _dL6.speedMul * ((fpOn() && window.HorridorsFP.tier() === 'easy') ? FP_EASY_SLOW : 1);
     zaps.push({ x: sx, y: sy, vx: dx/d * spd, vy: dy/d * spd, life: 4, r: 10 });
     sfx('zap');
   }
@@ -361,7 +363,7 @@
     if (player.carrying) return;
     for (const p of state.plugs) {
       if (p.collected) continue;
-      if (rectIntersect(player, { x: p.x - 6, y: p.y - 6, w: p.w + 12, h: p.h + 12 })) {
+      if (fpOn() ? fpNear(p, 72) : rectIntersect(player, { x: p.x - 6, y: p.y - 6, w: p.w + 12, h: p.h + 12 })) {
         player.carrying = p;
         sfx('plug');
         speak("Plug in hand. Run it to the socket!", 2400);
@@ -371,7 +373,7 @@
   }
   function tryPlugInSocket() {
     if (!player.carrying) return;
-    if (rectIntersect(player, { x: SOCKET.x - 10, y: SOCKET.y - 10, w: SOCKET.w + 20, h: SOCKET.h + 20 })) {
+    if (fpOn() ? fpNear(SOCKET, 88) : rectIntersect(player, { x: SOCKET.x - 10, y: SOCKET.y - 10, w: SOCKET.w + 20, h: SOCKET.h + 20 })) {
       const p = player.carrying;
       p.collected = true;
       player.carrying = null;
@@ -390,7 +392,7 @@
   }
   function tryFinalUnplug() {
     if (state.pluggedCount < 3 || state.socky.defeated) return;
-    if (rectIntersect(player, { x: SOCKET.x - 12, y: SOCKET.y - 12, w: SOCKET.w + 24, h: SOCKET.h + 24 })) {
+    if (fpOn() ? fpNear(SOCKET, 88) : rectIntersect(player, { x: SOCKET.x - 12, y: SOCKET.y - 12, w: SOCKET.w + 24, h: SOCKET.h + 24 })) {
       state.socky.defeated = true;
       state.objectives.find(o => o.id === 'unplug').done = true;
       sfx('win');
@@ -448,11 +450,24 @@
 
     // Input — move
     let dx = 0, dy = 0;
-    if (keys.has('arrowleft') || keys.has('a')) { dx -= 1; player.facing = -1; }
-    if (keys.has('arrowright') || keys.has('d')) { dx += 1; player.facing = 1; }
-    if (keys.has('arrowup') || keys.has('w')) dy -= 1;
-    if (keys.has('arrowdown') || keys.has('s')) dy += 1;
-    if (dx && dy) { dx *= 0.707; dy *= 0.707; }
+    const fp = fpOn();
+    if (wasPressed('v') && window.HorridorsFP && window.HorridorsFP.can(6)) window.HorridorsFP.toggle();
+    if (fp) {
+      // First person: walking is measured from the way Chester is looking (see fp-view.js). The look angle lives in player.fpa.
+      if (typeof player.fpa !== 'number') player.fpa = -Math.PI / 2;       // he starts out looking up the room at Socky
+      const m = window.HorridorsFP.walk(player, dt, isDown, 'fpa');
+      dx = m.dx; dy = m.dy;
+      player.fpMove = !!(dx || dy);
+      player.facing = Math.cos(player.fpa) >= 0 ? 1 : -1;
+      if (player.fpMove) player.walkPhase = (player.walkPhase || 0) + dt * 9;
+    } else {
+      if (keys.has('arrowleft') || keys.has('a')) { dx -= 1; player.facing = -1; }
+      if (keys.has('arrowright') || keys.has('d')) { dx += 1; player.facing = 1; }
+      if (keys.has('arrowup') || keys.has('w')) dy -= 1;
+      if (keys.has('arrowdown') || keys.has('s')) dy += 1;
+      if (dx && dy) { dx *= 0.707; dy *= 0.707; }
+      player.fpa = undefined; player.pitch = 0; player.fpMove = false;
+    }
     const SPEED = player.carrying ? 150 : 200;
     moveWithCollision(player, dx * SPEED * dt, dy * SPEED * dt);
 
@@ -473,6 +488,9 @@
       else if (player.carrying) { tryPlugInSocket(); }
       else { tryPickPlug(); }
     }
+    // First person: a small marker on the thing the Use button will act on, and the gold arrow over the next thing to do
+    L6_3D.mark = fp ? fpMark() : null;
+    L6_3D.guide = fp ? window.HorridorsFP.guide(l6Goal(), dt, false) : null;
 
     // Coin pickups
     if (window.HorridorsWallet) {
@@ -528,6 +546,57 @@
     if (window.HorridorsTasks) window.HorridorsTasks.refresh('l6', l6DoneIds);
     justPressed.clear();
   }
+
+  // ---------- First person (through Chester's eyes) ----------
+  // Everything here is switched off unless the first-person picture is really on screen,
+  // so the game from above plays exactly as before.
+  const FP_EASY_SLOW = 0.72;
+  function fpOn() { const f = window.HorridorsFP; return !!(f && f.active(6)); }
+  // In first person Chester stops in front of a thing instead of standing on it, so reaching is measured middle to middle.
+  function fpNear(r, far) { return Math.hypot(player.x + player.w / 2 - (r.x + r.w / 2), player.y + player.h / 2 - (r.y + r.h / 2)) < far; }
+  function fpMark() {
+    if (state.socky.defeated) return null;
+    const sock = { x: SOCKET.x + SOCKET.w / 2, y: SOCKET.y + SOCKET.h / 2, top: 0.95 };
+    if (state.pluggedCount >= 3 || player.carrying) return fpNear(SOCKET, 88) ? sock : null;
+    for (const p of state.plugs) if (!p.collected && fpNear(p, 72)) return { x: p.x + p.w / 2, y: p.y + p.h / 2, top: 0.5 };
+    return null;
+  }
+  // The next thing Chester needs to do, as a spot in the level (or null when there is nothing to point at).
+  function l6Goal() {
+    if (state.scene !== 'play' || state.socky.defeated) return null;
+    if (state.pluggedCount >= 3) return { x: SOCKET.x + SOCKET.w / 2, y: SOCKET.y + SOCKET.h / 2, top: 2.1, key: 'main' };
+    if (player.carrying) return { x: SOCKET.x + SOCKET.w / 2, y: SOCKET.y + SOCKET.h / 2, top: 2.1, key: 'socket' + state.pluggedCount };
+    const pcx = player.x + player.w / 2, pcy = player.y + player.h / 2;
+    let best = null, bd = Infinity;
+    for (const p of state.plugs) { if (p.collected) continue; const d = Math.hypot(p.x + p.w / 2 - pcx, p.y + p.h / 2 - pcy); if (d < bd) { bd = d; best = p; } }
+    return best ? { x: best.x + best.w / 2, y: best.y + best.h / 2, top: 2.9, key: 'plug' + best.id } : null;
+  }
+  function fpHud() {
+    const FPH = window.HorridorsFP;
+    const px = player.x + player.w / 2, py = player.y + player.h / 2;
+    const rects = [{ x: ARENA.x1, y: ARENA.y1, w: ARENA.x2 - ARENA.x1, h: ARENA.y2 - ARENA.y1, color: '#4a3470' }];
+    rects.push({ x: SOCKET.x, y: SOCKET.y, w: SOCKET.w, h: SOCKET.h, color: '#7aff8a' });
+    for (const p of state.plugs) if (!p.collected && player.carrying !== p) rects.push({ x: p.x - 8, y: p.y - 6, w: p.w + 16, h: p.h + 12, color: '#ffd84a' });
+    const P = { x: px, y: py, facing: typeof player.fpa === 'number' ? player.fpa : 0 };
+    const threats = [];
+    let warn = null, wd = 340;
+    if (state.scene === 'play' && !state.socky.defeated) {
+      threats.push({ x: state.socky.x + state.socky.w / 2, y: state.socky.y + state.socky.h / 2, color: '#ff4a5a' });
+      for (const z of zaps) {
+        threats.push({ x: z.x, y: z.y, color: '#6fd0ff' });
+        // only warn about a zap that is flying towards Chester and that he is not already looking at
+        const dx = px - z.x, dy = py - z.y, d = Math.hypot(dx, dy) || 1, sp = Math.hypot(z.vx, z.vy) || 1;
+        const closing = (dx * z.vx + dy * z.vy) / (d * sp);
+        if (d < wd && closing > 0.9) { const w = FPH.where(P, z.x, z.y); if (w !== 'in front of you') { wd = d; warn = 'Zap coming ' + (w === 'behind you' ? 'from behind you' : w) + '. Step to the side'; } }
+      }
+    }
+    FPH.hud({ bounds: { x: ARENA.x1 - 20, y: ARENA.y1 - 20, w: ARENA.x2 - ARENA.x1 + 40, h: ARENA.y2 - ARENA.y1 + 40 }, rects, doors: [], player: P, goal: state.scene === 'play' ? L6_3D.guide : null, threats, warn, time: FPH.time() });
+  }
+  // Tell the player how the controls work whenever the view is switched during play.
+  window.addEventListener('horridors:view', (e) => {
+    if (!running || state.scene !== 'play') return;
+    speak(window.HorridorsFP.switchWords(!!(e.detail && e.detail.view === 'fp')), e.detail && e.detail.view === 'fp' ? 5200 : 2600);
+  });
 
   function l6DoneIds() {
     const done = new Set();
@@ -802,6 +871,7 @@
 
   function render() {
     if (window.H3D && window.H3D.frame('l6', L6_3D)) {
+      if (window.HorridorsFP) { window.HorridorsFP.play(fpOn() && state.scene === 'play' && !cutscene.active); if (fpOn()) fpHud(); }
       ctx.clearRect(0, 0, VIEW_W, VIEW_H);     // the flat canvas stays on top, see-through, for the words
       drawHUD();
       return;
@@ -863,7 +933,7 @@
     state.speakerLine = null; state.speakerT = 0;
     state.screenFlash = 0; state.socky.shake = 0;
     state.objectives.forEach(o => o.done = false);
-    player.x = 200; player.y = 700; player.carrying = null; player.facing = 1;
+    player.x = 200; player.y = 700; player.carrying = null; player.facing = 1; player.fpa = undefined; player.pitch = 0;
     thistle.x = 240; thistle.y = 720; thistle.trail = [];
     zaps.length = 0;
     spawnPlugs();
@@ -966,7 +1036,7 @@
   };
   // Handle for automated checks (same idea as the other levels)
   window.__level6 = {
-    state, player, thistle, coins, zaps, obstacles, SOCKET,
+    state, player, thistle, coins, zaps, obstacles, SOCKET, goal: l6Goal,
     teleport: (x, y) => { player.x = x; player.y = y; thistle.trail.length = 0; },
     interact: () => { justPressed.add('e'); },
     fireZap,

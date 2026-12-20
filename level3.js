@@ -115,6 +115,7 @@
   function keyup(e) { keys.delete((e.key || '').toLowerCase()); }
   function blur() { keys.clear(); }
   const wasPressed = (...ks) => ks.some(k => justPressed.has(k));
+  const isDown = (...ks) => ks.some(k => keys.has(k));
 
   // ---------- Audio ----------
   let audioCtx = null, masterGain = null;
@@ -482,14 +483,25 @@
 
     // Movement
     let mx = 0, my = 0;
-    if (keys.has('a') || keys.has('arrowleft'))  mx -= 1;
-    if (keys.has('d') || keys.has('arrowright')) mx += 1;
-    if (keys.has('w') || keys.has('arrowup'))    my -= 1;
-    if (keys.has('s') || keys.has('arrowdown'))  my += 1;
-    if (mx !== 0 && my !== 0) { mx *= 0.7071; my *= 0.7071; }
-    if (mx !== 0 || my !== 0) {
-      player.lastMoveX = mx; player.lastMoveY = my;
-      player.facing = Math.atan2(my, mx);
+    const fp = fpOn();
+    if (wasPressed('v') && window.HorridorsFP && window.HorridorsFP.can(3)) window.HorridorsFP.toggle();
+    if (fp) {
+      // First person: walking is measured from the way Chester is looking (see fp-view.js).
+      const m = window.HorridorsFP.walk(player, dt, isDown);
+      mx = m.dx; my = m.dy;
+      player.fpMove = !!(mx || my);
+      if (player.fpMove) { player.lastMoveX = mx; player.lastMoveY = my; player.walkPhase = (player.walkPhase || 0) + dt * 9; }
+    } else {
+      if (keys.has('a') || keys.has('arrowleft'))  mx -= 1;
+      if (keys.has('d') || keys.has('arrowright')) mx += 1;
+      if (keys.has('w') || keys.has('arrowup'))    my -= 1;
+      if (keys.has('s') || keys.has('arrowdown'))  my += 1;
+      if (mx !== 0 && my !== 0) { mx *= 0.7071; my *= 0.7071; }
+      if (mx !== 0 || my !== 0) {
+        player.lastMoveX = mx; player.lastMoveY = my;
+        player.facing = Math.atan2(my, mx);
+      }
+      player.pitch = 0; player.fpMove = false;
     }
     moveWithCollision(player, mx * player.speed * dt, my * player.speed * dt);
     clampToWorld();
@@ -569,7 +581,10 @@
     }
 
     // E / Space = interact (search nearest furniture, mirror, code, exit)
-    if (wasPressed('e', ' ')) tryInteract();
+    const fpTarget = fp ? fpPick() : null;
+    if (wasPressed('e', ' ')) { if (fp) { if (fpTarget) fpTarget.act(); } else tryInteract(); }
+    L3_3D.mark = fpTarget;
+    L3_3D.guide = fp ? window.HorridorsFP.guide(l3Goal(), dt, expression.spawned && expression.state === 'charge' && distance(player, expression) < 300) : null;
 
     // M = mute toggle
     if (wasPressed('m')) { state.muted = !state.muted; if (masterGain) masterGain.gain.value = state.muted ? 0 : 0.5; }
@@ -638,7 +653,9 @@
       }
     }
 
-    const _dL3 = (window.__difficulty && window.__difficulty.get()) || { speedMul: 1 };
+    const _dL3base = (window.__difficulty && window.__difficulty.get()) || { speedMul: 1 };
+    // First person on Easy: Chester cannot see behind him and turning takes a moment, so Ex Preshon comes a little slower.
+    const _dL3 = (fpOn() && window.HorridorsFP.tier() === 'easy') ? { speedMul: _dL3base.speedMul * FP_EASY_SLOW } : _dL3base;
     if (expression.state === 'charge') {
       // Pathfind in straight line toward player using simple axis-by-axis
       const tx = player.x - expression.x;
@@ -742,14 +759,36 @@
     }
     // Fuse box hint (read clue)
     if (Math.hypot(player.x - fuseBox.x, player.y - fuseBox.y) < 70) {
-      const lastDigit = state.targetCode[state.fuseDigitOrder[3]];
-      const pos = state.fuseDigitOrder[3] + 1;
-      speak(`Fuse box says: digit ${pos} = ${lastDigit}.  Find 3 fuses for the rest.`, 4500);
+      readFuseBox();
       return;
     }
     // Furniture
     for (const f of furniture) {
       if (Math.hypot((player.x + player.w/2) - (f.x + f.w/2), (player.y + player.h/2) - (f.y + f.h/2)) < 60 && !f.searched) {
+        searchFurniture(f);
+        return;
+      }
+    }
+    // Exit door
+    if (Math.hypot(player.x - exitDoor.x, player.y - exitDoor.y) < 60) {
+      useExitDoor();
+    }
+  }
+  function readFuseBox() {
+    const lastDigit = state.targetCode[state.fuseDigitOrder[3]];
+    const pos = state.fuseDigitOrder[3] + 1;
+    speak(`Fuse box says: digit ${pos} = ${lastDigit}.  Find 3 fuses for the rest.`, 4500);
+  }
+  function useExitDoor() {
+    if (state.codeSolved) {
+      endLevel3();
+    } else {
+      speak('Locked. The keypad needs a 4-digit code.', 2800);
+    }
+  }
+  function searchFurniture(f) {
+    {
+      {
         f.searched = true;
         if (f.containsFuse && !state.foundFuse[f.fuseIdx]) {
           state.foundFuse[f.fuseIdx] = true;
@@ -775,18 +814,81 @@
           ];
           speak(flavor[Math.floor(Math.random() * flavor.length)], 2400);
         }
-        return;
-      }
-    }
-    // Exit door
-    if (Math.hypot(player.x - exitDoor.x, player.y - exitDoor.y) < 60) {
-      if (state.codeSolved) {
-        endLevel3();
-      } else {
-        speak('Locked. The keypad needs a 4-digit code.', 2800);
       }
     }
   }
+
+  // ---------- First person (through Chester's eyes) ----------
+  // Everything here is switched off unless the first-person picture is really on screen,
+  // so the game from above plays exactly as before.
+  const FP_EASY_SLOW = 0.72;
+  function fpOn() { const f = window.HorridorsFP; return !!(f && f.active(3)); }
+  // Everything the Use button could act on from here (the same reaches as from above), as { x, y, top, act }.
+  function fpTargets() {
+    const out = [];
+    const pcx = player.x + player.w / 2, pcy = player.y + player.h / 2;
+    const mid = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+    if (Math.hypot(player.x - mirrorEntry.x, player.y - mirrorEntry.y) < 70) out.push(Object.assign(mid(mirrorEntry), { top: 1.2, act: openMirror }));
+    for (const sw of switches) {
+      const c = mid(sw);
+      if (Math.hypot(pcx - c.x, pcy - c.y) < 50) out.push(Object.assign(c, { top: 1.95, act: () => flipSwitch(sw) }));
+    }
+    if (Math.hypot(player.x - codePanel.x, player.y - codePanel.y) < 70) out.push({ x: codePanel.x + codePanel.w / 2, y: CORR.y1 + 6, top: 1.45, act: openCode });
+    if (Math.hypot(player.x - fuseBox.x, player.y - fuseBox.y) < 70) out.push({ x: fuseBox.x + fuseBox.w / 2, y: CORR.y1 + 6, top: 1.4, act: readFuseBox });
+    for (const f of furniture) {
+      const c = mid(f);
+      if (!f.searched && Math.hypot(pcx - c.x, pcy - c.y) < 60) out.push(Object.assign(c, { top: 1.5, act: () => searchFurniture(f) }));
+    }
+    if (!state.codeSolved && Math.hypot(player.x - exitDoor.x, player.y - exitDoor.y) < 60) out.push(Object.assign(mid(exitDoor), { top: 1.3, act: useExitDoor }));
+    return out;
+  }
+  // Of those, the one Chester is looking at (things beside or behind him lose).
+  function fpPick() {
+    const pcx = player.x + player.w / 2, pcy = player.y + player.h / 2;
+    let best = null, bestS = Infinity;
+    for (const t of fpTargets()) {
+      const dx = t.x - pcx, dy = t.y - pcy, sc = window.HorridorsFP.score(player.facing, dx, dy, dx * dx + dy * dy);
+      if (sc < bestS) { bestS = sc; best = t; }
+    }
+    return best;
+  }
+  // The next thing Chester needs to do, as a spot in the level (or null when there is nothing to point at).
+  function l3Goal() {
+    if (state.scene !== 'play') return null;
+    const mid = (r, key, top) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2, top: top || 2.05, key });
+    if (state.codeSolved) return mid(exitDoor, 'exit');
+    for (const f of furniture) if (f.containsFuse && !state.foundFuse[f.fuseIdx]) return mid(f, 'fuse:' + f.id);
+    if (!state.mirrorSolved) return mid(mirrorEntry, 'mirror', 2.25);
+    if (!state.breakerSolved) { const sw = switches[state.breakerOrder[state.breakerProgress]]; return sw ? mid(sw, 'switch:' + sw.id + ':' + state.breakerProgress, 2.3) : null; }
+    return { x: codePanel.x + codePanel.w / 2, y: CORR.y1 + 22, top: 2.25, key: 'code' };
+  }
+  function fpHud() {
+    const FPH = window.HorridorsFP;
+    const px = player.x + player.w / 2, py = player.y + player.h / 2;
+    const cols = { toy: '#8a5a80', puzzle: '#5a6a8c', supply: '#5c7a62', lib: '#8a6a44' };
+    const rects = [{ x: CORR.x1, y: CORR.y1, w: exitDoor.x + exitDoor.w - CORR.x1, h: CORR.y2 - CORR.y1, color: '#7a5648' }];
+    for (const k of Object.keys(ROOMS)) {
+      const r = ROOMS[k];
+      rects.push({ x: r.x1, y: r.y1, w: r.x2 - r.x1, h: r.y2 - r.y1, color: cols[k] || '#666' });
+      rects.push({ x: r.dx - 30, y: r.y2, w: 60, h: CORR.y1 - r.y2, color: '#7a5648' });
+    }
+    const P = { x: px, y: py, facing: player.facing };
+    const threats = [];
+    let warn = null;
+    if (state.scene === 'play' && expression.spawned) {
+      const ex = expression.x + expression.w / 2, ey = expression.y + expression.h / 2, d = Math.hypot(ex - px, ey - py);
+      const pushed = expression.state === 'recoil' || expression.state === 'frozen';
+      threats.push({ x: ex, y: ey, color: pushed ? '#ffd166' : '#ff4a5a' });
+      if (pushed) { if (d < 460) warn = expression.state === 'recoil' ? 'Your torch is pushing Ex Preshon back' : 'Ex Preshon is frozen. Keep looking at him'; }
+      else if (d < 480) warn = 'Ex Preshon is ' + (d < 260 ? 'close, ' : '') + FPH.where(P, ex, ey) + (state.flashlightOn ? '. Shine your torch at him' : '. Turn your torch on');
+    }
+    FPH.hud({ bounds: { x: CORR.x1 - 20, y: 180, w: exitDoor.x + exitDoor.w - CORR.x1 + 40, h: CORR.y2 - 180 + 20 }, rects, doors: [], player: P, goal: state.scene === 'play' ? L3_3D.guide : null, threats, warn, time: FPH.time() });
+  }
+  // Tell the player how the controls work whenever the view is switched during play.
+  window.addEventListener('horridors:view', (e) => {
+    if (!running || state.scene !== 'play') return;
+    speak(window.HorridorsFP.switchWords(!!(e.detail && e.detail.view === 'fp')), e.detail && e.detail.view === 'fp' ? 5200 : 2600);
+  });
 
   // ---------- Mirror puzzle UI ----------
   const overlayMirror = document.getElementById('overlay-mirror');
@@ -1501,6 +1603,8 @@
 
     // Top-right OBJECTIVES checklist
     const lines = state.objectives.map(o => (o.done ? '✓ ' : '☐ ') + o.text);
+    // (first person: the little map sits here instead; the line at the top left already says what to do next)
+    if (!fpOn()) {
     ctx.save();
     ctx.font = '600 12px system-ui, sans-serif';
     let maxW = 0;
@@ -1519,6 +1623,7 @@
       ctx.fillText(lines[i], x + 10, y + 32 + i * 18);
     }
     ctx.restore();
+    }
 
     // Bottom-left flashlight + fuses
     ctx.save();
@@ -1751,10 +1856,11 @@
 
   // Everything the 3D view needs to draw this level. The game rules above stay exactly as they are.
   const L3_3D = { W: WORLD_W, H: WORLD_H, CORR, ROOMS, obstacles, furniture, items, coins, player, expression, state,
-    switches, fuseBox, exitDoor, mirrorEntry, codePanel };
+    switches, fuseBox, exitDoor, mirrorEntry, codePanel, guide: null, mark: null };
 
   function render() {
     if (window.H3D && window.H3D.frame('l3', L3_3D)) {
+      if (window.HorridorsFP) { window.HorridorsFP.play(fpOn() && state.scene === 'play'); if (fpOn()) fpHud(); }
       ctx.clearRect(0, 0, VIEW_W, VIEW_H);     // the flat canvas stays on top, see-through, for the words and boxes
       drawHUD();
       return;
@@ -1979,7 +2085,7 @@
     sfx: (n) => { try { sfx(n); } catch (e) {} },
   };
   // Debug
-  window.__level3 = { state, player, expression, ROOMS, CORR, furniture, obstacles, mirror,
+  window.__level3 = { state, player, expression, ROOMS, CORR, furniture, obstacles, mirror, goal: l3Goal, pick: () => (fpOn() ? fpPick() : null),
     teleport: (x, y) => { player.x = x; player.y = y; },
     giveFuses: () => { state.fuses = 3; for (let i=0;i<3;i++){ state.foundFuse[i]=true; state.foundFuseDigit[i]=state.targetCode[state.fuseDigitOrder[i]]; } state.objectives.find(o=>o.id==='fuses').done = true; },
     solveMirror: () => { state.mirrorSolved = true; state.objectives.find(o=>o.id==='mirror').done = true; },

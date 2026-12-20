@@ -339,7 +339,7 @@
     const card = TUT_CARDS[tutStep];
     if (!card) return;
     const el = tutEl;
-    // First-person trial (Level 1): the first card explains walking AND looking.
+    // First person: the first card explains walking AND looking.
     let title = card.title, body = card.body;
     try {
       const FP = window.HorridorsFP;

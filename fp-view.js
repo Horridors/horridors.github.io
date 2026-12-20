@@ -130,7 +130,7 @@
   function syncButtons() {
     const v = H() ? H().view : 'top', ok = !!(H() && !H().off && !H().failed);
     const tb = document.getElementById('btn-view-title');
-    if (tb) { tb.textContent = 'View: ' + NAMES[v] + (v === 'fp' ? ' (Level 1 trial)' : ''); tb.setAttribute('aria-pressed', v === 'fp' ? 'true' : 'false'); const row = tb.closest('.title-view-row'); if (row) row.style.display = ok ? '' : 'none'; }
+    if (tb) { tb.textContent = 'View: ' + NAMES[v]; tb.setAttribute('aria-pressed', v === 'fp' ? 'true' : 'false'); const row = tb.closest('.title-view-row'); if (row) row.style.display = ok ? '' : 'none'; }
     const pb = document.getElementById('btn-view');
     if (pb) { pb.textContent = (v === 'fp' ? 'View: first person' : 'View: from above') + (isTouch() ? '' : ' (V)'); pb.setAttribute('aria-pressed', v === 'fp' ? 'true' : 'false'); }
   }
@@ -143,6 +143,68 @@
     try { window.dispatchEvent(new CustomEvent('horridors:view', { detail: { view: H().view } })); } catch (e) {}
   };
   FP.toggle = function () { FP.set(FP.wanted() ? 'top' : 'fp'); };
+
+  // ---------------- walking, shared by every level ----------------
+  // One call a frame from a level while the first-person picture is on.
+  //   p     the level's player. The way he looks is kept in p[key] (radians, 0 = east, turning clockwise on the map) and p.pitch.
+  //   down  the level's own "is this key held" test: down('w', 'arrowup')
+  //   key   'facing' for levels that already keep an angle there, 'fpa' for levels whose facing is only left or right
+  // Gives back which way to walk in the flat game's own axes (length 1 at most, a little less when backing away).
+  //   keyboard: W / Up forward, S / Down back, A and D step sideways, Left and Right turn, mouse drag looks
+  //   touch:    left stick walks and steps sideways, right LOOK stick turns (and tilts a little)
+  FP.walk = function (p, dt, down, key) {
+    key = key || 'facing';
+    const touch = isTouch();
+    let fwd = 0, side = 0, turn = 0;
+    if (down('w', 'arrowup')) fwd += 1;
+    if (down('s', 'arrowdown')) fwd -= 1;
+    if (down('a')) side -= 1;
+    if (down('d')) side += 1;
+    if (touch) { if (down('arrowleft')) side -= 1; if (down('arrowright')) side += 1; }
+    else { if (down('arrowleft')) turn -= 1; if (down('arrowright')) turn += 1; }
+    const lk = FP.look(dt);
+    let f = (typeof p[key] === 'number' ? p[key] : 0) + turn * 2.3 * dt + lk.yaw;
+    if (f > Math.PI) f -= Math.PI * 2; else if (f < -Math.PI) f += Math.PI * 2;
+    p[key] = f;
+    p.pitch = Math.max(-0.45, Math.min(0.35, (p.pitch || 0) + lk.pitch));
+    if (lk.level) p.pitch *= Math.exp(-3 * dt);
+    if (fwd && side) { fwd *= 0.7071; side *= 0.7071; }
+    if (fwd < 0) fwd *= 0.75;          // walking backwards is a little slower
+    const c = Math.cos(f), sn = Math.sin(f);
+    return { dx: fwd * c - side * sn, dy: fwd * sn + side * c, fwd, side };
+  };
+  // Picking what the Use button acts on: things Chester is looking at win over things beside or behind him.
+  // d2 is the distance squared; the answer is a score (smaller wins). facing is his look angle.
+  FP.score = function (facing, dx, dy, d2) {
+    if (d2 < 1) return d2;
+    const cosb = (dx * Math.cos(facing) + dy * Math.sin(facing)) / Math.sqrt(d2), w = 1 + 1.4 * (1 - cosb);
+    return d2 * w * w;
+  };
+  // Which setting the game is on ('easy', 'medium', 'hard', 'extreme').
+  FP.tier = function () { try { return (window.__difficulty && window.__difficulty.id && window.__difficulty.id()) || 'medium'; } catch (e) { return 'medium'; } };
+  // "in front of you", "on your left" and so on, for the warning words. P = { x, y, facing }
+  FP.where = function (P, x, y) { const b = FP.bearing(P, x, y), a = Math.abs(b); return a > 2.1 ? 'behind you' : (a < 0.8 ? 'in front of you' : (b > 0 ? 'on your right' : 'on your left')); };
+  // body.fp-play: first person AND walking about (not a title, puzzle or caught screen). It shows the LOOK stick and the grab cursor.
+  let playOn = false;
+  FP.play = function (on) { on = !!on; if (on !== playOn) { playOn = on; document.body.classList.toggle('fp-play', on); } };
+  // The gold guide arrow: straight away on Easy, after a wait on Medium and Hard, never on Extreme.
+  // A level hands over its next goal ({ x, y, top, key } or null) every frame and gets back the goal to show (or null).
+  const GUIDE_WAIT = { easy: 3, medium: 20, hard: 45, extreme: Infinity };
+  const GUIDE_WAIT_URGENT = { easy: 0, medium: 4, hard: 10, extreme: Infinity };
+  const gd = { key: '', t: 0, time: 0 };
+  FP.guide = function (goal, dt, urgent) {
+    gd.time += dt;
+    const key = goal ? String(goal.key) : '';
+    if (key !== gd.key) { gd.key = key; gd.t = 0; } else gd.t += dt;
+    const wait = (urgent ? GUIDE_WAIT_URGENT : GUIDE_WAIT)[FP.tier()];
+    return (goal && gd.t >= (wait == null ? 20 : wait)) ? goal : null;
+  };
+  FP.time = function () { return gd.time; };
+  // What to say when the view is switched in the middle of a level.
+  FP.switchWords = function (toFp) {
+    if (!toFp) return 'Back to the view from above.';
+    return isTouch() ? 'First person. Left stick walks. Right stick looks around.' : 'First person. W walks forward. Left and Right arrows turn. Drag the mouse to look.';
+  };
 
   // ---------------- map, turn arrows, warning ----------------
   let ui = null;

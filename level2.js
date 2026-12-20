@@ -655,34 +655,38 @@
   // ---------- Interactables ----------
   function nearestInteractable() {
     const cx = player.x + player.w/2, cy = player.y + player.h/2;
-    let best = null, bestD = 110 * 110;
+    // First person: things Chester is looking at win over things beside or behind him. The reach is the
+    // same in both views; from above nothing changes (the score is just the distance).
+    const fpPick = fpOn(), R2 = 110 * 110;
+    const sc = (dx, dy, d) => (fpPick ? window.HorridorsFP.score(player.facing, dx, dy, d) : d);
+    let best = null, bestD = fpPick ? Infinity : R2;
     // items
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       const dx = it.x - cx, dy = it.y - cy;
       const d = dx*dx + dy*dy;
-      if (d < bestD) { bestD = d; best = { type: 'item', idx: i, label: it.prompt || 'Pick up' }; }
+      if (d < R2 && sc(dx, dy, d) < bestD) { bestD = sc(dx, dy, d); best = { type: 'item', idx: i, label: it.prompt || 'Pick up', x: it.x, y: it.y, top: 0.95 }; }
     }
     // furniture
     for (const f of furniture) {
       const fx = f.x + f.w/2, fy = f.y + f.h/2;
       const dx = fx - cx, dy = fy - cy;
       const d = dx*dx + dy*dy;
-      if (d < bestD) {
+      if (d < R2 && sc(dx, dy, d) < bestD) {
         const already = state.searched.has(f.id);
         const label = f.action === 'cipher' ? 'Turn the pipe wheel'
                     : f.action === 'valve' ? 'Use control panel'
                     : (already && !f.repeat ? 'Already searched' : 'Search ' + (f.label || 'it'));
-        bestD = d; best = { type: 'furn', f, label };
+        bestD = sc(dx, dy, d); best = { type: 'furn', f, label, x: fx, y: fy, top: 1.5 };
       }
     }
     // Socky Shok NPC
     if (state.socky.active) {
       const dx = state.socky.x - cx, dy = state.socky.y - cy;
       const d = dx*dx + dy*dy;
-      if (d < bestD) {
-        bestD = d;
-        best = { type: 'socky', label: state.socky.met ? 'Chat with Socky Shok' : 'Say hi to the green guy' };
+      if (d < R2 && sc(dx, dy, d) < bestD) {
+        bestD = sc(dx, dy, d);
+        best = { type: 'socky', label: state.socky.met ? 'Chat with Socky Shok' : 'Say hi to the green guy', x: state.socky.x, y: state.socky.y, top: 1.7 };
       }
     }
     // exit
@@ -690,7 +694,7 @@
       const ex = EXIT.x + EXIT.w/2, ey = EXIT.y + EXIT.h/2;
       const dx = ex - cx, dy = ey - cy;
       const d = dx*dx + dy*dy;
-      if (d < bestD) { bestD = d; best = { type: 'exit', label: 'Climb the stairs' }; }
+      if (d < R2 && sc(dx, dy, d) < bestD) { bestD = sc(dx, dy, d); best = { type: 'exit', label: 'Climb the stairs', x: ex, y: ey, top: 1.2 }; }
     }
     return best;
   }
@@ -1754,11 +1758,20 @@
 
     // Movement
     let dx = 0, dy = 0;
-    if (isDown('w','arrowup')) dy -= 1;
-    if (isDown('s','arrowdown')) dy += 1;
-    if (isDown('a','arrowleft')) dx -= 1;
-    if (isDown('d','arrowright')) dx += 1;
-    if (dx && dy) { dx *= 0.7071; dy *= 0.7071; }
+    const fp = fpOn();
+    if (wasPressed('v') && window.HorridorsFP && window.HorridorsFP.can(2)) window.HorridorsFP.toggle();
+    if (fp) {
+      // First person: walking is measured from the way Chester is looking (see fp-view.js).
+      const m = window.HorridorsFP.walk(player, dt, isDown);
+      dx = m.dx; dy = m.dy;
+    } else {
+      if (isDown('w','arrowup')) dy -= 1;
+      if (isDown('s','arrowdown')) dy += 1;
+      if (isDown('a','arrowleft')) dx -= 1;
+      if (isDown('d','arrowright')) dx += 1;
+      if (dx && dy) { dx *= 0.7071; dy *= 0.7071; }
+      player.pitch = 0;
+    }
 
     // Water slows player
     let speed = PLAYER_SPEED;
@@ -1781,12 +1794,14 @@
         }
       }
     }
-    if (dx || dy) { player.facing = Math.atan2(dy, dx); player.lastMoveX = dx; player.lastMoveY = dy; }
+    if (dx || dy) { if (!fp) player.facing = Math.atan2(dy, dx); player.lastMoveX = dx; player.lastMoveY = dy; player.walkPhase = (player.walkPhase || 0) + dt * 9; }
 
     // Interact
     const near = nearestInteractable();
     if (near) showPrompt(near.label);
     else showPrompt('');
+    L2_3D.mark = (fp && near) ? near : null;
+    L2_3D.guide = fp ? window.HorridorsFP.guide(l2Goal(), dt, drip.active && !drip.fleeing) : null;
     if (wasPressed('e', ' ')) {
       if (near) {
         if (near.type === 'item') collectItem(near.idx);
@@ -1927,10 +1942,66 @@
 
   // ---------- Render ----------
   // Everything the 3D picture needs to know about this level (read only: the rules stay in this file).
-  const L2_3D = { W: WORLD_W, H: WORLD_H, walls, furniture, items, coins, player, squidley, drip, state, ROOMS, HUB, EXIT };
+  const L2_3D = { W: WORLD_W, H: WORLD_H, walls, furniture, items, coins, player, squidley, drip, state, ROOMS, HUB, EXIT, guide: null, mark: null };
+
+  // ---------- First person (through Chester's eyes) ----------
+  // Everything here is switched off unless the first-person picture is really on screen,
+  // so the game from above plays exactly as before.
+  function fpOn() { const f = window.HorridorsFP; return !!(f && f.active(2)); }
+  // The next thing Chester needs to do, as a spot in the level (or null when there is nothing to point at).
+  function l2Goal() {
+    const s = state;
+    const furn = (id) => { const f = furniture.find(q => q.id === id); return f ? { x: f.x + f.w / 2, y: f.y + f.h / 2, top: 2.05, key: id } : null; };
+    const todo = (id) => !s.searched.has(id);
+    if (s.scene !== 'play') return null;
+    if (s.valveSolved) return { x: EXIT.x + EXIT.w / 2, y: EXIT.y + EXIT.h / 2, top: 2.05, key: 'exit' };
+    if (!s.hasSquidley) return furn('aq_tank_big');
+    if (!s.cipherSolved && todo('aq_shelf') && todo('hub_board')) return furn('aq_shelf');
+    if (!s.hasValveRed) return furn('aq_cabinet');
+    if (!s.hasGaugeYellow) return furn('aq_book');
+    if (!s.cipherSolved) return furn('pr_wheel');
+    if (!s.hasValveBlue) return furn('pr_locker');
+    if (!s.hasGaugeBlue) return furn('pr_gauge');
+    if (!s.hasValveYellow) return furn('cr_locker');
+    if (!s.hasGaugeRed) return furn('cr_gauge');
+    return furn('cr_panel');
+  }
+  const FP_MAP = {
+    bounds: { x: ROOMS.aquarium.left - 20, y: ROOMS.pipe.top - 20, w: ROOMS.control.right - ROOMS.aquarium.left + 40, h: HUB.ey + HUB.eh - ROOMS.pipe.top + 40 },
+  };
+  function fpHud() {
+    const FPH = window.HorridorsFP;
+    const px = player.x + player.w / 2, py = player.y + player.h / 2;
+    const water = '#3f7f8c';
+    const rects = [
+      { x: HUB.hx, y: HUB.hy, w: HUB.hw, h: HUB.hh, color: water },
+      { x: HUB.vx, y: HUB.vy, w: HUB.vw, h: HUB.vh, color: water },
+      { x: HUB.ex, y: HUB.ey, w: HUB.ew, h: HUB.eh, color: state.valveSolved ? '#c9982e' : '#2f5f6c' },
+      { x: ROOMS.aquarium.left, y: ROOMS.aquarium.top, w: ROOMS.aquarium.w, h: ROOMS.aquarium.h, color: '#3c8a8a' },
+      { x: ROOMS.pipe.left, y: ROOMS.pipe.top, w: ROOMS.pipe.w, h: ROOMS.pipe.h, color: '#56688e' },
+      { x: ROOMS.control.left, y: ROOMS.control.top, w: ROOMS.control.w, h: ROOMS.control.h, color: '#7a5a7a' },
+    ];
+    const P = { x: px, y: py, facing: player.facing };
+    const threats = [];
+    let warn = null;
+    if (state.scene === 'play' && drip.active) {
+      const d = Math.hypot(drip.x - px, drip.y - py);
+      threats.push({ x: drip.x, y: drip.y, color: drip.fleeing ? '#9fe8c0' : '#ff4a5a' });
+      if (drip.fleeing) { if (d < 420) warn = 'Inky Bin scared the Drip away'; }
+      else if (d < 520) warn = 'The Drip is ' + (d < 300 ? 'close, ' : '') + FPH.where(P, drip.x, drip.y) + (state.hasFlashlight && state.flashlightOn ? '. Shine your light at it' : '. Keep moving');
+    }
+    FPH.hud({ bounds: FP_MAP.bounds, rects, doors: [], player: P, goal: state.scene === 'play' ? L2_3D.guide : null, threats, warn, time: FPH.time() });
+  }
+  // Tell the player how the controls work whenever the view is switched during play.
+  window.addEventListener('horridors:view', (e) => {
+    if (!running || state.scene !== 'play') return;
+    speak(window.HorridorsFP.switchWords(!!(e.detail && e.detail.view === 'fp')), e.detail && e.detail.view === 'fp' ? 5200 : 2600);
+  });
+
   function render() {
     // 3D picture underneath; this canvas only keeps the flashes and the on-screen display, see-through on top.
     if (window.H3D && window.H3D.frame('l2', L2_3D)) {
+      if (window.HorridorsFP) { window.HorridorsFP.play(fpOn() && state.scene === 'play'); if (fpOn()) fpHud(); }
       ctx.clearRect(0, 0, VIEW_W, VIEW_H);
       drawZapFlash();
       drawPickupFlash();
@@ -2430,5 +2501,5 @@
     sfx: (n) => { try { sfx(n); } catch (e) {} },
   };
   // Debug
-  window.__level2 = { state, player, squidley, drip, ROOMS, HUB, items, furniture, walls, SEARCH, sfx, speak, start };
+  window.__level2 = { state, player, squidley, drip, ROOMS, HUB, items, furniture, walls, SEARCH, sfx, speak, start, goal: l2Goal, near: nearestInteractable };
 })();

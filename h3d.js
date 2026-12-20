@@ -803,6 +803,7 @@
       const reach = (o.reach || 240) * M, half = o.half || Math.PI / 4.5;
       const geo = new THREE.CircleGeometry(reach, 24, -half, half * 2);
       const mat = new THREE.MeshBasicMaterial({ map: glowTexture('rgba(255,246,214,0.95)', 'rgba(255,236,190,0.5)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: o.opacity != null ? o.opacity : 0.5, toneMapped: false });
+      if (h.fp) mat.opacity *= 0.28;      // seen from Chester's own eyes the wedge is right under the camera: keep it faint and let the light do the work
       const m = new THREE.Mesh(geo, mat);
       m.rotation.x = -Math.PI / 2; m.position.y = 0.1; m.renderOrder = 5;
       const g = new THREE.Group(); g.add(m);

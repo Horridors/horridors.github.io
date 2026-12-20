@@ -214,6 +214,29 @@
   };
 
   // ---------------------------------------------------------------
+  // First person, shared by every level: where Chester looks, the gold arrow over the next thing to do,
+  // and the small marker on the thing the Use button will act on. A level hands these over as L.guide and L.mark.
+  // ---------------------------------------------------------------
+  function fpLook(h, p, playing) {
+    const moving = playing && (p.fpMove !== undefined ? p.fpMove : (Math.abs(p.vx || 0) + Math.abs(p.vy || 0)) > 1);
+    h.look(p.fpa !== undefined ? p.fpa : (p.facing || 0), p.pitch || 0, moving ? Math.sin(p.walkPhase || 0) * 0.016 : 0);
+  }
+  function fpMarkers(h, S) {
+    S.guide = h.label('\u25BC', { size: 0.62, color: '#ffe070', glow: '#ffb000' }); S.guide.visible = false;
+    S.guideGlow = h.glow('#ffd94a', 2.4); S.guideGlow.visible = false;
+    S.mark = h.label('\u25C6', { size: 0.2, color: '#bfe8ff', glow: '#58c8ff' }); S.mark.visible = false;
+    // coins are sized for the view from above; seen from Chester's height they would look huge
+    if (S.coins) for (const r of S.coins) if (r && r.o && r.o.group) r.o.group.scale.setScalar(0.62);
+  }
+  function fpMarkersTick(h, S, L, t) {
+    const g = L.guide, m = L.mark;
+    S.guide.visible = S.guideGlow.visible = !!g;
+    if (g) { h.put(S.guide, g.x, g.y, (g.top || 2.05) + Math.sin(t * 4) * 0.1); h.put(S.guideGlow, g.x, g.y); S.guideGlow.material.opacity = 0.4 + 0.2 * Math.sin(t * 4); }
+    S.mark.visible = !!m;
+    if (m) h.put(S.mark, m.x, m.y, (m.top || 1.5) + Math.sin(t * 6) * 0.04);
+  }
+
+  // ---------------------------------------------------------------
   // LEVEL 2: The Flooded Sublevel (Aquarium, Pipes, Control Room)
   // ---------------------------------------------------------------
   const L2_KIND = { cabinet: 'cabinet_teal', locker: 'locker_grey', chair: 'ochair', gauge_red: 'gauge', gauge_blue: 'gauge', gauge_yellow: 'gauge' };
@@ -225,6 +248,7 @@
     return t;
   }
   LV.l2 = {
+    fp: true,        // can also be played through Chester's eyes
     hud: true,       // this level paints its objectives and inventory on the flat canvas, which stays on top
     key(L) { return L.walls._run || 0; },
     build(h, L) {
@@ -254,6 +278,7 @@
       for (const w of L.walls) {
         if (w._isFurn) continue;
         let pieces = [{ x: w.x, y: w.y, w: w.w, h: w.h }];
+        if (h.fp) { solids.push(pieces[0]); continue; }      // first person: Chester is inside, so every wall stands at full height
         for (const r of inner) {
           const next = [];
           for (const p of pieces) {
@@ -280,7 +305,7 @@
       });
       h.rooms = [R.aquarium, R.pipe, R.control].map((r) => ({ x: r.left - 10, y: r.top - 10, w: r.w + 20, h: r.h + 22 }));
       h.dropDepth = 700;
-      {
+      if (!h.fp) {
         const b = h.batch();
         for (const k of kerbs) h.box(b, (k.x + k.w / 2) * M, 0.3, (k.y + k.h / 2) * M, Math.max(k.w * M, 0.3), 0.6, Math.max(k.h * M, 0.3), '#d48aae', null, '#2e2a38');
         // low side walls for the passage that runs south to the stairs (tall ones would stand in front of the hub)
@@ -397,10 +422,16 @@
 
       S.beam = h.beam({ reach: 240, half: Math.PI / 4.5 });
       S.inkyGlow = h.glow('#82ffb4', 4.2, { opacity: 0.5 });
-      S.chester = h.char('chester', 1.5); S.chester.auto = false;
+      S.chester = h.char('chester', 1.5); S.chester.auto = false; S.chester.self = true;
       S.inky = h.char('inkybin', 1.1, '#9affc8'); S.inky.autoFace = false;
       S.drip = h.char('drip', 1.9, '#9af0dc');
       S.socky = h.char('sockyshok', 1.5, '#9af08a'); S.socky.auto = false;
+      if (h.fp) fpMarkers(h, S);
+    },
+    // first person: which part of the level a spot is in ('h' = the flooded hub, or a room's id)
+    zone(L, x, y) {
+      for (const r of Object.values(L.ROOMS)) if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return r.id;
+      return 'h';
     },
 
     update(h, L, dt, t) {
@@ -408,6 +439,10 @@
       const px = p.x + p.w / 2, py = p.y + p.h / 2;
       const solved = !!st.valveSolved;
       h.focus(px, py);
+      const fp = h.fp, zNow = fp ? this.zone(L, px, py) : '';
+      // first person: floating words only show for things in the same part of the level and not too far away (they would otherwise show through every wall)
+      const near = (x, y, far) => !fp || (this.zone(L, x, y) === zNow && Math.hypot(x - px, y - py) < far);
+      if (fp) fpLook(h, p, st.scene === 'play');
       h.put(S.chester, px, py);
       S.chester.face = Math.cos(p.facing || 0) >= 0 ? 1 : -1;
       S.chester.moving = st.scene === 'play' && (Math.abs(p.vx || 0) + Math.abs(p.vy || 0)) > 1;
@@ -416,6 +451,7 @@
       let climb = 0;
       if (solved && px > HUB.ex && px < HUB.ex + HUB.ew && py > S.stairTop) climb = Math.min(6, Math.floor((py - S.stairTop) / S.stairStep) + 1) * 0.1;
       S.chester.y += (climb - S.chester.y) * (1 - Math.exp(-14 * dt));
+      if (fp) h.eye = 1.25 + S.chester.y;
 
       // the torch
       const torchOn = !!(st.flashlightOn && st.hasFlashlight);
@@ -455,8 +491,12 @@
       if (solved) {
         S.exitGlow.material.opacity = 0.4 + 0.2 * Math.sin(t * 3);
         h.put(S.exitLabel, HUB.ex + HUB.ew / 2, L.EXIT.y + 20, 1.9 + Math.sin(t * 3) * 0.08);
+        if (fp) S.exitLabel.visible = zNow === 'h' && Math.hypot(HUB.ex + HUB.ew / 2 - px, L.EXIT.y - py) < 700;
       }
-      for (const n of S.names) h.put(n.s, n.x, n.y, 3.25 - h.sinkAt(n.x, n.y));
+      for (const n of S.names) {
+        h.put(n.s, n.x, n.y, fp ? 2.36 : 3.25 - h.sinkAt(n.x, n.y));
+        if (fp) n.s.visible = zNow === 'h' && Math.hypot(n.x - px, n.y - py) < 760;      // read from the hub, over each doorway
+      }
 
       // furniture that changes
       for (const g of S.gauges) {
@@ -475,7 +515,7 @@
           const ok = !!st.cipherSolved;
           r.lights[0].color.set(ok ? (Math.sin(t * 3.3) > 0 ? '#7ee2a8' : '#294823') : '#6a2a2a');
           r.lights[1].color.set(ok ? (Math.sin(t * 3.3) > 0 ? '#294823' : '#7ee2a8') : '#6a2a2a');
-          r.off.visible = !ok; r.ready.visible = ok && !solved;
+          r.off.visible = !ok && near(r.cx, r.cy, 600); r.ready.visible = ok && !solved && near(r.cx, r.cy, 600);
           r.glow.visible = ok && !solved; r.glow.material.opacity = 0.3 + 0.15 * Math.sin(t * 3);
         } else if (f.art === 'panel_blue') {
           const on = Math.sin(t * 2.5) > 0;
@@ -495,9 +535,11 @@
           let color = it.gemColor || it.crystalColor;
           if (it.icon === 'crystal' && window.HorridorsWallet && window.HorridorsWallet.elementMeta) { const m = window.HorridorsWallet.elementMeta(it.element); if (m && m.color) color = m.color; }
           o = h.item(it.icon, { color }); S.items.set(it, o);
+          if (fp) o.group.scale.setScalar(0.62);
         }
         o.group.visible = true; h.put(o, it.x, it.y);
       }
+      if (fp) fpMarkersTick(h, S, L, t);
 
       // mood: dim, and darker still while the Drip is about
       const want = dr.active && st.scene === 'play' ? 0.42 : 0.56;
@@ -519,6 +561,7 @@
   const L3_LAMPS = [400, 800, 1200, 1600, 2000];
   function l3Tier() { try { return (window.__difficulty && window.__difficulty.id && window.__difficulty.id()) || 'normal'; } catch (e) { return 'normal'; } }
   LV.l3 = {
+    fp: true,        // can also be played through Chester's eyes
     hud: true,       // the hint, objectives and code boxes are painted on the flat canvas, which stays on top
     key(L) { return L.obstacles._run || 0; },
     build(h, L) {
@@ -730,11 +773,18 @@
       for (const c of L.coins) { const o = h.item('coin'); h.put(o, c.x, c.y); S.coins.push({ c, o }); }
 
       S.beam = h.beam({ reach: 250, half: Math.PI / 5.5, opacity: 0.44, power: 11 });
-      S.chester = h.char('chester', 1.5); S.chester.autoFace = false;
+      S.chester = h.char('chester', 1.5); S.chester.autoFace = false; S.chester.self = true;
       S.ex = h.char('expreshon', 2.4, '#ffb070'); S.ex.autoFace = false;
       S.eye = h.glow('#ff8a40', 1.5, { sprite: true, opacity: 0.8 });
       S.eyePool = h.glow('#ff7a30', 3.6, { opacity: 0.35 });
       h.dark = 0.36;
+      if (h.fp) fpMarkers(h, S);
+    },
+    // first person: which part of the level a spot is in ('c' = the corridor, or a room's id; a room's doorstep counts as the room)
+    zone(L, x, y) {
+      if (y >= L.CORR.y1 - 20) return 'c';
+      for (const id of Object.keys(L.ROOMS)) { const r = L.ROOMS[id]; if (x >= r.x1 - 20 && x <= r.x2 + 20) return id; }
+      return 'c';
     },
 
     update(h, L, dt, t) {
@@ -743,6 +793,11 @@
       const tier = l3Tier(), easy = tier === 'easy', hard = tier === 'hard';
       const ease = (k) => 1 - Math.exp(-k * dt);
       h.focus(px, py);
+      const fp = h.fp, zNow = fp ? this.zone(L, px, py) : '';
+      // first person: floating words only show for things in the same part of the level and not too far away (they would otherwise show through every wall)
+      const near = (x, y, far) => !fp || (this.zone(L, x, y) === zNow && Math.hypot(x - px, y - py) < far);
+      const lift = (top) => (fp ? Math.min(top, 2.3) : top);
+      if (fp) fpLook(h, p, st.scene === 'play');
       h.put(S.chester, px, py);
       S.chester.face = Math.cos(p.facing || 0) >= 0 ? 1 : -1;
       if (st.scene !== 'play') S.chester.moving = false;
@@ -761,7 +816,8 @@
       // Ex Preshon: dim in the dark, bright when the torch has him. His eye always shows.
       S.ex.visible = !!e.spawned;
       const eyeOn = !!e.spawned && e.eyeGlow > 0;
-      S.eye.visible = eyeOn; S.eyePool.visible = eyeOn;
+      S.eye.visible = eyeOn && (!fp || this.zone(L, e.x + e.w / 2, e.y + e.h / 2) === zNow);      // (his eye glows through walls from above; from Chester's own eyes only when he is really in view)
+      S.eyePool.visible = eyeOn;
       if (e.spawned) {
         const ex = e.x + e.w / 2, ey = e.y + e.h - 11;
         h.put(S.ex, ex, ey);
@@ -785,12 +841,16 @@
       }
       // things fixed to the corridor wall go down with it when it drops
       for (const w of S.wallBits) w.g.position.y = -h.sinkAt(w.x, w.y);
-      for (const n of S.names) h.put(n.s, n.x, n.y, 3.25 - h.sinkAt(n.sx, n.y));
+      for (const n of S.names) {
+        h.put(n.s, n.x, fp ? C.y1 + 6 : n.y, fp ? 2.36 : 3.25 - h.sinkAt(n.sx, n.y));
+        if (fp) n.s.visible = zNow === 'c' && Math.hypot(n.x - px, C.y1 - py) < 760;      // read from the corridor, over each doorway
+      }
 
       // furniture: a tick once searched; a glow when Chester is close (always, on Easy)
       for (const r of S.furn) {
         const f = r.f, near = Math.hypot(px - r.cx, py - r.cy) < 70;
         r.tick.visible = !!f.searched;
+        if (fp) { r.tick.visible = !!f.searched && this.zone(L, r.cx, r.cy) === zNow; r.tick.position.y = 1.85; }
         r.glow.visible = !f.searched && (near || easy);
         if (r.glow.visible) r.glow.material.opacity = near ? 0.55 + 0.15 * Math.sin(t * 4) : 0.22 + 0.06 * Math.sin(t * 2 + r.cx);
       }
@@ -798,26 +858,29 @@
       // the mirror
       const mSolved = !!st.mirrorSolved;
       S.mirrorFrame.color.set(mSolved ? '#6fd68a' : '#a87a4a'); S.mirrorFrame.emissiveIntensity = mSolved ? 0.35 : 0;
-      S.mirrorLabel.visible = !mSolved;
+      S.mirrorLabel.visible = !mSolved && near(S.mirrorAt.x, S.mirrorAt.y, 700);
+      if (fp) S.mirrorLabel.position.y = 2.36;
       S.mirrorGlow.visible = !mSolved && (st.fuses >= 3 || Math.hypot(p.x - S.mirrorAt.x, p.y - S.mirrorAt.y) < 70);
       if (S.mirrorGlow.visible) S.mirrorGlow.material.opacity = 0.35 + 0.15 * Math.sin(t * 3);
 
       // fuse box and keypad
       S.fuseBar.color.set(st.fuses > 0 ? '#a4ffb6' : '#5a3a20');
-      h.put(S.fuseLabel, S.fuseAt.x, S.fuseAt.y, 2.6 - h.sinkAt(S.fuseAt.x, C.y1 + 10));
+      h.put(S.fuseLabel, S.fuseAt.x, S.fuseAt.y, lift(2.6) - h.sinkAt(S.fuseAt.x, C.y1 + 10));
+      if (fp) { S.fuseLabel.visible = zNow === 'c' && Math.hypot(S.fuseAt.x - px, S.fuseAt.y - py) < 620; S.padLabel.visible = zNow === 'c' && Math.hypot(S.padAt.x - px, S.padAt.y - py) < 620; }
       const cSolved = !!st.codeSolved, padReady = !!st.breakerSolved && !cSolved;
       S.padMat.color.set(cSolved ? '#a4ffb6' : '#ffae5a');
       if (!cSolved) S.padMat.color.multiplyScalar(padReady ? 0.75 + 0.25 * Math.sin(t * 4) : 0.8);
-      h.put(S.padLabel, S.padAt.x, S.padAt.y, 2.45 - h.sinkAt(S.padAt.x, C.y1 + 10));
+      h.put(S.padLabel, S.padAt.x, S.padAt.y, lift(2.45) - h.sinkAt(S.padAt.x, C.y1 + 10));
       S.padGlow.visible = padReady; if (padReady) S.padGlow.material.opacity = 0.3 + 0.15 * Math.sin(t * 3);
 
       // the way out
       S.doorMat.color.set(cSolved ? '#fff5c4' : '#3a2418'); S.doorMat.emissiveIntensity = cSolved ? 0.9 + 0.1 * Math.sin(t * 3) : 0;
       S.exitGlow.visible = cSolved; S.exitLamp.on = cSolved;
       if (cSolved) S.exitGlow.material.opacity = 0.4 + 0.15 * Math.sin(t * 3);
-      S.exitLocked.visible = !cSolved; S.exitOpen.visible = cSolved;
-      h.put(S.exitLocked, S.exitAt.x - 24, S.exitAt.y, 2.95);
-      h.put(S.exitOpen, S.exitAt.x - 70 + Math.sin(t * 4) * 5, S.exitAt.y, 2.95);
+      const exitSeen = !fp || (zNow === 'c' && Math.hypot(S.exitAt.x - px, S.exitAt.y - py) < 900);
+      S.exitLocked.visible = !cSolved && exitSeen; S.exitOpen.visible = cSolved && exitSeen;
+      h.put(S.exitLocked, S.exitAt.x - 24, S.exitAt.y, lift(2.95));
+      h.put(S.exitOpen, S.exitAt.x - 70 + Math.sin(t * 4) * 5, S.exitAt.y, lift(2.95));
 
       // power switches: grey until the mirror is solved, then amber, then green once thrown
       const unlocked = mSolved;
@@ -825,19 +888,21 @@
         const on = !!(st.switchesOn && st.switchesOn[r.sw.id]);
         const col = !unlocked ? '#8a6a5a' : (on ? '#a4ffb6' : '#ffae5a');
         r.rim.color.set(col); r.num.material.color.set(col);
+        if (fp) { r.num.visible = near(r.cx, r.cy, 700); r.num.position.y = 2.3; }
         r.y += ((on ? 1.72 : 1.28) - r.y) * ease(12); r.lever.position.y = r.y;
-        const near = Math.hypot(px - r.cx, py - r.cy) < 70;
+        const close = Math.hypot(px - r.cx, py - r.cy) < 70;
         r.glow.visible = unlocked && !st.breakerSolved && !on;
-        if (r.glow.visible) r.glow.material.opacity = (near ? 0.5 : 0.28) + 0.12 * Math.sin(t * 3 + r.cx);
+        if (r.glow.visible) r.glow.material.opacity = (close ? 0.5 : 0.28) + 0.12 * Math.sin(t * 3 + r.cx);
       }
 
       // coins, stars and the hidden gem
       for (const r of S.coins) r.o.group.visible = !r.c.got;
       for (const it of L.items) {
         let o = S.items.get(it);
-        if (!o) { o = h.item(it.kind === 'star' ? 'star' : 'gem', { color: it.gemColor }); S.items.set(it, o); h.put(o, it.x + it.w / 2, it.y + it.h / 2); }
+        if (!o) { o = h.item(it.kind === 'star' ? 'star' : 'gem', { color: it.gemColor }); S.items.set(it, o); h.put(o, it.x + it.w / 2, it.y + it.h / 2); if (fp) o.group.scale.setScalar(0.62); }
         o.group.visible = !it.collected;
       }
+      if (fp) fpMarkersTick(h, S, L, t);
     },
   };
 
@@ -850,6 +915,7 @@
     lower:  { style: 'check', a: '#6e4452', b: '#5a3644', size: 40 },
   };
   LV.l4 = {
+    fp: true,        // can also be played through Chester's eyes
     hud: true,       // the hint, objectives and counters are painted on the flat canvas, which stays on top
     key(L) { return L.obstacles._run || 0; },
     build(h, L) {
@@ -986,7 +1052,7 @@
       for (const c of L.coins) { const o = h.item('coin'); h.put(o, c.x, c.y); S.coins.push({ c, o }); }
 
       S.beam = h.beam({ reach: 340, half: Math.PI / 3.6, opacity: 0.4, power: 11 });
-      S.chester = h.char('chester', 1.5); S.chester.autoFace = false;
+      S.chester = h.char('chester', 1.5); S.chester.autoFace = false; S.chester.self = true;
       S.ex = h.char('expreshon', 2.4, '#ffb070'); S.ex.autoFace = false;
       S.exEye = h.glow('#ff8a40', 1.5, { sprite: true, opacity: 0.8 });
       S.exPool = h.glow('#ff7a30', 3.6, { opacity: 0.35 });
@@ -994,7 +1060,10 @@
       S.elEye = h.glow('#ff6ab8', 1.3, { sprite: true, opacity: 0.8 });
       S.elPool = h.glow('#ff5aa8', 3.4, { opacity: 0.35 });
       h.dark = 0.36;
+      if (h.fp) fpMarkers(h, S);
     },
+    // first person: which of the three chambers a spot is in (each stairway counts with the chamber above it until halfway down)
+    zone(L, x, y) { return y < 630 ? 'upper' : (y < 1190 ? 'middle' : 'lower'); },
 
     update(h, L, dt, t) {
       const S = this.s, st = L.state, p = L.player, e = L.expression, x = L.exlena, M = h.M;
@@ -1002,6 +1071,10 @@
       const tier = l3Tier(), easy = tier === 'easy', hard = tier === 'hard';
       const ease = (k) => 1 - Math.exp(-k * dt);
       h.focus(px, py);
+      const fp = h.fp, zNow = fp ? this.zone(L, px, py) : '';
+      // first person: floating words and glowing eyes only show for things in the same chamber and not too far away (they would otherwise show through every wall)
+      const near = (ax, ay, far) => !fp || (this.zone(L, ax, ay) === zNow && Math.hypot(ax - px, ay - py) < far);
+      if (fp) fpLook(h, p, st.scene === 'play');
       h.put(S.chester, px, py);
       S.chester.face = Math.cos(p.facing || 0) >= 0 ? 1 : -1;
       if (st.scene !== 'play') S.chester.moving = false;
@@ -1021,7 +1094,7 @@
       // Ex Preshon: dim in the dark, bright when the torch has him. His eye always shows.
       S.ex.visible = !!e.spawned;
       const exEye = !!e.spawned && e.eyeGlow > 0;
-      S.exEye.visible = exEye; S.exPool.visible = exEye;
+      S.exEye.visible = exEye && near(e.x + e.w / 2, e.y + e.h / 2, 1400); S.exPool.visible = exEye;
       if (e.spawned) {
         const ex = e.x + e.w / 2, ey = e.y + e.h - 11;
         h.put(S.ex, ex, ey);
@@ -1035,7 +1108,7 @@
         h.put(S.exPool, ex, ey); S.exPool.material.opacity = 0.3 * pulse;
       }
       // Exlena: the torch does not bother her; she backs off when Chester is carrying a key and looking her way
-      S.el.visible = !!x.spawned; S.elEye.visible = !!x.spawned; S.elPool.visible = !!x.spawned;
+      S.el.visible = !!x.spawned; S.elEye.visible = !!x.spawned && near(x.x + x.w / 2, x.y + x.h / 2, 1400); S.elPool.visible = !!x.spawned;
       if (x.spawned) {
         const lx = x.x + x.w / 2, ly = x.y + x.h - 9;
         h.put(S.el, lx, ly);
@@ -1057,16 +1130,17 @@
         r.flame.visible = lit; r.halo.visible = lit; r.pool.visible = lit; r.lamp.on = lit;
         if (lit) { r.flame.scale.set(1, fl, 1); r.halo.material.opacity = 0.75 * fl; r.pool.material.opacity = 0.4 * fl; r.lamp.base = 22 * fl; }
         r.num.material.color.set(lit ? '#ffcf80' : (noteRead ? '#ffe9c8' : '#a89484'));
-        const near = Math.hypot(px - r.cx, py - r.cy) < 80;
+        if (fp) r.num.visible = near(r.cx, r.cy, 900);
+        const close = Math.hypot(px - r.cx, py - r.cy) < 80;
         const isNext = noteRead && !solved && r.c.id === next;
-        r.ring.visible = !lit && !solved && (near || (easy && isNext));
+        r.ring.visible = !lit && !solved && (close || (easy && isNext));
         if (r.ring.visible) r.ring.material.opacity = (isNext ? 0.5 : 0.25) + 0.15 * Math.sin(t * 4 + r.cx);
       }
 
       // Mum's note
       {
         const N = S.note, show = !N.n.read;
-        N.g.visible = show; N.glow.visible = show; N.lab.visible = show;
+        N.g.visible = show; N.glow.visible = show; N.lab.visible = show && near(N.n.x, N.n.y, 700);
         if (show) { N.g.position.y = 0.62 + Math.sin(t * 1.6) * 0.06; N.paper.rotation.z = Math.sin(t * 0.9) * 0.08; N.glow.material.opacity = 0.35 + 0.2 * Math.sin(t * 2); }
       }
 
@@ -1075,11 +1149,15 @@
       S.barMat.color.set(hatchOpen ? '#ff8c28' : '#15101a');
       S.hatchLamp.on = hatchOpen;
       S.hatchGlow.material.opacity = hatchOpen ? 0.45 + 0.2 * Math.sin(t * 4) : 0.1 + 0.04 * Math.sin(t * 1.5);
-      S.hatchLocked.visible = !hatchOpen; S.hatchOpen.visible = hatchOpen;
+      const hatchSeen = near(L.furnaceHatch.x, L.furnaceHatch.y, 900);
+      S.hatchLocked.visible = !hatchOpen && hatchSeen; S.hatchOpen.visible = hatchOpen && hatchSeen;
       if (hatchOpen) S.hatchOpen.position.y = 1.4 + Math.sin(t * 4) * 0.08;
 
       // words over the stairs
-      for (const r of S.stairs) h.put(r.lab, r.x, r.y, 3.05 - h.sinkAt(r.x - 60, r.y));
+      for (const r of S.stairs) {
+        h.put(r.lab, r.x, r.y, fp ? 2.36 : 3.05 - h.sinkAt(r.x - 60, r.y));
+        if (fp) r.lab.visible = near(r.x, r.y - 40, 800);
+      }
 
       // coins, keys, stars, the hidden gem and the fire crystal
       for (const r of S.coins) r.o.group.visible = !r.c.got;
@@ -1094,16 +1172,19 @@
             o = h.item('crystal', { color: col });
           } else o = h.item('gem', { color: it.gemColor });
           S.items.set(it, o); h.put(o, it.x + it.w / 2, it.y + it.h / 2);
+          if (fp) o.group.scale.setScalar(0.62);
         }
         o.group.visible = !it.collected;
         if (o.halo) { o.halo.visible = !it.collected; o.halo.material.opacity = 0.35 + 0.15 * Math.sin(t * 3 + it.x); }
       }
+      if (fp) fpMarkersTick(h, S, L, t);
     },
   };
   // ---------------------------------------------------------------
   // LEVEL 5: The Naughty Room (no monsters: Thistle signals from her cell, Chester copies it on three switches)
   // ---------------------------------------------------------------
   LV.l5 = {
+    fp: true,        // can also be played through Chester's eyes
     hud: true,       // the title strip, the hint and the speaker line are painted on the flat canvas, which stays on top
     key(L) { return L.state.run || 0; },
     build(h, L) {
@@ -1186,7 +1267,8 @@
         const left = n % 2 === 0;
         h.prop('bed', { x: left ? c.x1 + 22 : c.x2 - 92, y: c.y2 - 190, w: 70, h: 130 }, { id: 'l5bed' + n });
         h.prop('bucket', { x: left ? c.x2 - 70 : c.x1 + 36, y: c.y2 - 90, w: 30, h: 30 }, { id: 'l5bucket' + n });
-        const sign = h.label('CELL ' + (n + 1), { size: 0.3, color: '#b8aec8' }); h.put(sign, cx, c.y2 - 5, 2.62);
+        const sign = h.label('CELL ' + (n + 1), { size: 0.3, color: '#b8aec8' }); h.put(sign, cx, c.y2 - 5, h.fp ? 2.36 : 2.62);
+        sign.userData.at = { x: cx, y: c.y2 };
         S.cells.push({ sign });
       });
       // Thistle's own bars: a separate piece, so it can slide down into the floor when the lock opens
@@ -1194,9 +1276,9 @@
         const b = barsFor(TC);
         S.bars = h.mesh(b, true);
         const n = L.CELLS.indexOf(TC);
-        S.cellSign = h.label('CELL ' + (n + 1), { size: 0.3, color: '#ffe9a8' }); h.put(S.cellSign, tcx - 110, TC.y2 - 5, 2.62);
+        S.cellSign = h.label('CELL ' + (n + 1), { size: 0.3, color: '#ffe9a8' }); h.put(S.cellSign, tcx - 110, TC.y2 - 5, h.fp ? 2.36 : 2.62);
         S.locked = h.label('LOCKED', { size: 0.34, color: '#ffb0a0', bg: 'rgba(60,14,24,0.85)' }); h.put(S.locked, tcx, TC.y2 - 5, 1.5);
-        S.open = h.label('OPEN', { size: 0.4, color: '#b8ffc4', bg: 'rgba(16,60,26,0.85)' }); h.put(S.open, tcx, TC.y2 - 5, 2.62);
+        S.open = h.label('OPEN', { size: 0.4, color: '#b8ffc4', bg: 'rgba(16,60,26,0.85)' }); h.put(S.open, tcx, TC.y2 - 5, h.fp ? 2.36 : 2.62);
         // four little lights over the door, one for each stage of the pattern
         const N = (L.state.patternLen || [0, 0, 0, 0]).length;
         for (let k = 0; k < N; k++) {
@@ -1219,7 +1301,8 @@
       S.sigLamp = h.lamp({ x: S.tcx, y: S.tcy + 40, color: '#ffffff', power: 20, flicker: false, fixture: false });
       for (const sw of L.SWITCHES) {
         const badge = h.label(sw.label, { size: 1.0, color: '#1a1020', bg: sw.color });
-        badge.position.set(S.tcx * M, 3.0, S.tcy * M);      // high enough that it never covers her hat
+        badge.position.set(S.tcx * M, h.fp ? 2.2 : 3.0, S.tcy * M);      // high enough that it never covers her hat (first person: under the ceiling, and smaller)
+        if (h.fp) badge.scale.multiplyScalar(0.55);
         badge.userData.sx = badge.scale.x; badge.userData.sy = badge.scale.y;
         S.sig.push(badge);
       }
@@ -1259,12 +1342,14 @@
         S.exitOpen = h.label('EXIT \u25B6', { size: 0.56, color: '#d0ffd8', glow: '#30c060' }); h.put(S.exitOpen, ex, ey, 2.2);
       }
 
-      for (const c of L.coins) { const o = h.item('coin'); h.put(o, c.x, c.y); S.coins.push({ c, o }); }
+      for (const c of L.coins) { const o = h.item('coin'); h.put(o, c.x, c.y); if (h.fp) o.group.scale.setScalar(0.62); S.coins.push({ c, o }); }
       S.gem = h.item('gem', { color: '#6bd87a' }); h.put(S.gem, 2069, 549);
       S.earth = h.item('crystal', { color: '#7ac266' }); h.put(S.earth, 271, 551);
+      if (h.fp) { S.gem.group.scale.setScalar(0.62); S.earth.group.scale.setScalar(0.62); }
 
-      S.chester = h.char('chester', 1.5); S.chester.autoFace = false;
+      S.chester = h.char('chester', 1.5); S.chester.autoFace = false; S.chester.self = true;
       h.dark = 0.62; h.torch = 0.75;
+      if (h.fp) fpMarkers(h, S);
     },
 
     update(h, L, dt, t) {
@@ -1278,7 +1363,10 @@
       if (st.showingPattern && !freed) { fx = S.tcx * 0.75 + px * 0.25; fy = 250 + (py - 250) * 0.15; }   // far enough north that her signal badge sits clear of the hint strip
       if (S.fx == null || Math.hypot(fx - S.fx, fy - S.fy) > 520) { S.fx = fx; S.fy = fy; }   // a big jump (restart, test jump): do not glide
       S.fx += (fx - S.fx) * ease(4); S.fy += (fy - S.fy) * ease(4);
-      h.focus(S.fx, S.fy);
+      const fp = h.fp;
+      if (fp) { h.focus(px, py); fpLook(h, p, st.scene === 'play'); } else h.focus(S.fx, S.fy);
+      // first person: floating words only show when they are fairly close (they would otherwise show from one end of the corridor to the other)
+      const near = (ax, ay, far) => !fp || Math.hypot(ax - px, ay - py) < far;
 
       h.put(S.chester, px, py);
       S.chester.face = (p.facing || 1) >= 0 ? 1 : -1;
@@ -1296,7 +1384,8 @@
         if (S.tx == null) { S.tx = S.tcx; S.ty = S.tcy; }
         let gx = comp.x + comp.w / 2, gy = comp.y + comp.h / 2;
         // the game lets her catch right up with Chester; in 3D that would hide him, so she stops a step behind him
-        if (Math.hypot(gx - px, gy - py) < 40) { gx = px - ((p.facing || 1) >= 0 ? 1 : -1) * 40; gy = py - 4; }
+        if (fp) { if (Math.hypot(gx - px, gy - py) < 46) { gx = px - Math.cos(p.fpa || 0) * 46; gy = py - Math.sin(p.fpa || 0) * 46; } }
+        else if (Math.hypot(gx - px, gy - py) < 40) { gx = px - ((p.facing || 1) >= 0 ? 1 : -1) * 40; gy = py - 4; }
         S.tx += (gx - S.tx) * ease(9); S.ty += (gy - S.ty) * ease(9);
         const cx = S.tx, cy = S.ty;
         h.put(S.thistle, cx, cy);
@@ -1316,14 +1405,14 @@
       S.tPool.visible = !freed; S.tArrow.visible = !freed && !showing;
       if (!freed) {
         S.tPool.material.opacity = 0.3 + 0.14 * Math.sin(t * 2);
-        S.tArrow.position.set(S.tcx * M, 2.6 + Math.sin(t * 3.6) * 0.1, S.tcy * M);
+        S.tArrow.position.set(S.tcx * M, (fp ? 2.2 : 2.6) + Math.sin(t * 3.6) * (fp ? 0.05 : 0.1), S.tcy * M);
       }
       // her signal badge
       S.sig.forEach((b, k) => { b.visible = showId === k; if (b.visible) { const sc = 1.0 + 0.08 * Math.sin(t * 14); b.scale.set(sc * b.userData.sx, sc * b.userData.sy, 1); } });
       S.sigGlow.visible = showing; S.sigPool.visible = showing; S.sigLamp.on = showing;
       if (showing) {
         const col = L.SWITCHES[showId].color;
-        S.sigGlow.material.color.set(col); S.sigGlow.position.set(S.tcx * M, 3.0, S.tcy * M - 0.05);
+        S.sigGlow.material.color.set(col); S.sigGlow.position.set(S.tcx * M, fp ? 2.2 : 3.0, S.tcy * M - 0.05);
         S.sigPool.material.color.set(col); S.sigLamp.color.set(col);
       }
 
@@ -1331,6 +1420,7 @@
       S.barsY += ((freed ? -2.5 : 0) - S.barsY) * ease(3);
       S.bars.position.y = S.barsY; S.bars.visible = S.barsY > -2.45;
       S.locked.visible = !freed; S.open.visible = freed; S.cellSign.visible = !freed;
+      if (fp) { const tn = near(S.tcx, TC.y2, 900); S.locked.visible = S.locked.visible && tn; S.open.visible = S.open.visible && tn; S.cellSign.visible = S.cellSign.visible && tn; for (const c of S.cells) c.sign.visible = near(c.sign.userData.at.x, c.sign.userData.at.y, 650); }
       S.pips.forEach((m, k) => m.material.color.set(freed || k < st.stage ? '#6bd87a' : (k === st.stage && !freed ? (Math.sin(t * 5) > 0 ? '#ffd84a' : '#8a6a2a') : '#3a2a4a')));
 
       // switches
@@ -1346,7 +1436,7 @@
 
       // the way out
       S.exitMat.color.set(freed ? '#2c7a44' : '#2a2a34'); S.exitMat.emissiveIntensity = freed ? 0.6 + 0.25 * Math.sin(t * 4) : 0;
-      S.exitGlow.visible = freed; S.exitLamp.on = freed; S.exitLocked.visible = !freed; S.exitOpen.visible = freed;
+      S.exitGlow.visible = freed; S.exitLamp.on = freed; S.exitLocked.visible = !freed && near(L.EXIT.x, L.EXIT.y + 80, 900); S.exitOpen.visible = freed;
       if (freed) { S.exitGlow.material.opacity = 0.4 + 0.18 * Math.sin(t * 4); S.exitOpen.position.y = 2.2 + Math.sin(t * 4) * 0.07; }
 
       // a calm, cool room: no monsters here. It warms up a little once Thistle is out.
@@ -1364,12 +1454,14 @@
         earthOn = !!(W && W.hasGrabpack() && !W.hasElement('earth') && er && !er.collected);
       } catch (e) { /* leave them hidden */ }
       S.gem.group.visible = gemOn; S.earth.group.visible = earthOn;
+      if (fp) fpMarkersTick(h, S, L, t);
     },
   };
   // ---------------------------------------------------------------
   // LEVEL 6: Socky Shok's Room (an old arcade: Socky throws zaps while Chester carries three plugs to the socket)
   // ---------------------------------------------------------------
   LV.l6 = {
+    fp: true,        // can also be played through Chester's eyes
     hud: true,       // title, plug count, hearts, hint and speaker line are painted on the flat canvas, which stays on top
     key(L) { return L.state.run || 0; },
     build(h, L) {
@@ -1704,8 +1796,9 @@
       for (const c of L.coins) { const o = h.item('coin'); h.put(o, c.x, c.y); S.coins.push({ c, o }); }
 
       S.thistle = h.char('thistle', 1.55, '#ffe07a');
-      S.chester = h.char('chester', 1.5); S.chester.autoFace = false;
+      S.chester = h.char('chester', 1.5); S.chester.autoFace = false; S.chester.self = true;
       h.dark = 0.6; h.torch = 0.8;
+      if (h.fp) { fpMarkers(h, S); for (const r of S.coins) r.o.group.scale.setScalar(0.62); }
       h.camScale = 1.28;                     // a big open arena: stand further back so Socky and his zaps stay in view
     },
 
@@ -1719,7 +1812,9 @@
       // camera: on Chester
       if (S.fx == null || Math.hypot(px - S.fx, py - S.fy) > 520) { S.fx = px; S.fy = py; }
       S.fx += (px - S.fx) * ease(6); S.fy += (py - S.fy) * ease(6);
-      h.focus(S.fx, Math.min(S.fy, 640));          // near the front wall the camera stops following, so Socky stays in the picture
+      const fp = h.fp;
+      if (fp) { h.focus(px, py); fpLook(h, p, st.scene === 'play'); }
+      else h.focus(S.fx, Math.min(S.fy, 640));          // near the front wall the camera stops following, so Socky stays in the picture
 
       // Chester (he blinks for a moment after a shock)
       h.put(S.chester, px, py);
@@ -1732,7 +1827,8 @@
       // Thistle keeps close, but stops a step behind Chester so she never hides him
       {
         const th = L.thistle; let gx = th.x + th.w / 2, gy = th.y + th.h / 2;
-        if (Math.hypot(gx - px, gy - py) < 40) { gx = px - ((p.facing || 1) >= 0 ? 1 : -1) * 40; gy = py - 4; }
+        if (fp) { if (Math.hypot(gx - px, gy - py) < 46) { gx = px - Math.cos(p.fpa || 0) * 46; gy = py - Math.sin(p.fpa || 0) * 46; } }
+        else if (Math.hypot(gx - px, gy - py) < 40) { gx = px - ((p.facing || 1) >= 0 ? 1 : -1) * 40; gy = py - 4; }
         if (S.tx == null || Math.hypot(gx - S.tx, gy - S.ty) > 400) { S.tx = gx; S.ty = gy; }
         S.tx += (gx - S.tx) * ease(9); S.ty += (gy - S.ty) * ease(9);
         h.put(S.thistle, S.tx, S.ty);
@@ -1768,7 +1864,7 @@
         if (here && d < nd) { nd = d; nearest = r; }
         r.lift += (((here && d < 80) ? 1 : 0) - r.lift) * ease(8);
         r.model.visible = here; r.glow.visible = here; r.pool.visible = here; r.lamp.on = here;
-        const y = 0.85 + r.lift * 1.25 + Math.sin(t * 3.2 + r.k) * 0.07;
+        const y = 0.85 + r.lift * (fp ? 0.3 : 1.25) + Math.sin(t * 3.2 + r.k) * 0.07;          // (first person: it only lifts a little, so it stays in front of Chester's eyes)
         r.model.position.set(r.q.x * M, y, r.q.y * M); r.model.rotation.y = Math.sin(t * 1.4 + r.k) * 0.5;
         r.glow.position.set(r.q.x * M, y, r.q.y * M); r.glow.material.opacity = 0.55 * (1 - 0.55 * r.lift);          // the glow fades as the plug lifts, so the plug itself stays easy to see
         r.pool.material.opacity = 0.35 + 0.15 * Math.sin(t * 4 + r.k);
@@ -1786,7 +1882,12 @@
       // every plug shows its arrow when Chester is far from all of them, so he can see where to go
       if (wantPlug) for (const r of S.plugs) if (r !== nearest && r.model.visible) { r.arrow.visible = true; r.arrow.position.set(r.q.x * M, r.model.position.y + 0.75 + Math.sin(t * 3.6 + r.k) * 0.08, r.q.y * M); }
       S.carried.visible = !!carrying && live;
-      if (S.carried.visible) { S.carried.position.set(px * M, 2.3 + Math.sin(t * 6) * 0.04, py * M); S.carried.rotation.y = Math.sin(t * 2) * 0.3; }
+      if (S.carried.visible) {
+        if (fp) {          // first person: the plug is held out in front, low and to the right
+          const a = p.fpa || 0, fx = px + Math.cos(a) * 46 - Math.sin(a) * 20, fy = py + Math.sin(a) * 46 + Math.cos(a) * 20;
+          S.carried.position.set(fx * M, 0.86 + Math.sin(t * 6) * 0.015, fy * M); S.carried.rotation.y = -a + 0.5; S.carried.scale.setScalar(0.5);
+        } else { S.carried.position.set(px * M, 2.3 + Math.sin(t * 6) * 0.04, py * M); S.carried.rotation.y = Math.sin(t * 2) * 0.3; S.carried.scale.setScalar(1); }
+      }
 
       // the socket and the main plug
       const nearSock = Math.abs(px - S.sockX) < L.SOCKET.w / 2 + 22 && Math.abs(py - S.sockY) < L.SOCKET.h / 2 + 26;
@@ -1835,6 +1936,7 @@
       h.tint = dead ? 'rgba(255,210,120,0.05)' : 'rgba(60,40,160,0.07)';
 
       for (const r of S.coins) r.o.group.visible = !r.c.got;
+      if (fp) fpMarkersTick(h, S, L, t);
     },
   };
 
@@ -1844,6 +1946,7 @@
   // screen (as it does in the flat game), so Chester can always see all four pylons.
   // ------------------------------------------------------------------------------------------
   LV.l7 = {
+    fp: true,        // can also be played through Chester's eyes
     hud: true,       // title, hit count, hearts, the NEXT line and the speaker line are painted on the flat canvas, which stays on top
     key(L) { return L.state.run || 0; },
     build(h, L) {
@@ -1871,7 +1974,7 @@
       S.channels = pads.map((q) => { const dx = midX - q.x, dy = midY - q.y, d = Math.hypot(dx, dy); return [q.x + dx / d * 40, q.y + dy / d * 40, midX - dx / d * RING, midY - dy / d * RING]; });
 
       h.world({
-        width: L.W, height: L.H, solids, voidCover: true, rim: 80, wallH: 3.4,
+        width: L.W, height: L.H, solids, voidCover: true, rim: 80, wallH: h.fp ? 5.6 : 3.4,          // (first person: a high ceiling, so Blacky Pants fits under it)
         seeds: [{ x: midX, y: A.y2 - 80 }],
         floors: [{ x: A.x1, y: STAGE_Y, w: A.x2 - A.x1, h: A.y2 - STAGE_Y, style: 'check', a: '#2c2238', b: '#251b30', size: 80 }],
         lamps: [],
@@ -2206,8 +2309,9 @@
       L2(midX, midY, '#b070ff', 22); L2(midX - 300, midY, '#8a6aff', 12); L2(midX + 300, midY, '#8a6aff', 12);
 
       S.thistle = h.char('thistle', 1.9, '#ffe07a');          // a little bigger than usual: this room is seen from far back
-      S.chester = h.char('chester', 1.85); S.chester.autoFace = false;
+      S.chester = h.char('chester', 1.85); S.chester.autoFace = false; S.chester.self = true;
       h.dark = 0.66; h.torch = 0.9;
+      if (h.fp) fpMarkers(h, S);
       h.camScale = 1.9; h.fogScale = 2.2;
     },
 
@@ -2225,7 +2329,9 @@
       // stands a touch further back and leans more, which keeps the pylon Chester is using clear of them.
       const tch = document.body.classList.contains('has-touch'), far = tch ? 2.06 : 1.9;
       h.camScale = Math.max(far, far * 1.6 / asp);
-      h.focus(S.cx + (px - S.cx) * (tch ? 0.2 : 0.08), S.cy - 6 + (py - S.cy) * (tch ? 0.14 : 0.06));
+      const fp = h.fp;
+      if (fp) { h.focus(px, py); fpLook(h, p, playing); }
+      else h.focus(S.cx + (px - S.cx) * (tch ? 0.2 : 0.08), S.cy - 6 + (py - S.cy) * (tch ? 0.14 : 0.06));
 
       // Chester (he blinks for a moment after a punch lands)
       h.put(S.chester, px, py);
@@ -2238,7 +2344,8 @@
       // Thistle keeps close, but stops a step behind Chester so she never hides him
       {
         const th = L.thistle; let gx = th.x + th.w / 2, gy = th.y + th.h / 2;
-        if (Math.hypot(gx - px, gy - py) < 52) { gx = px - ((p.facing || 1) >= 0 ? 1 : -1) * 52; gy = py - 4; }
+        if (fp) { if (Math.hypot(gx - px, gy - py) < 56) { gx = px - Math.cos(p.fpa || 0) * 56; gy = py - Math.sin(p.fpa || 0) * 56; } }
+        else if (Math.hypot(gx - px, gy - py) < 52) { gx = px - ((p.facing || 1) >= 0 ? 1 : -1) * 52; gy = py - 4; }
         if (S.tx == null || Math.hypot(gx - S.tx, gy - S.ty) > 400) { S.tx = gx; S.ty = gy; }
         S.tx += (gx - S.tx) * ease(9); S.ty += (gy - S.ty) * ease(9);
         h.put(S.thistle, S.tx, S.ty);
@@ -2305,6 +2412,7 @@
       const charging = playing && st.charge && st.charge === expected && st.chargeAmt > 0.02;
       S.chargeGlow.material.opacity += ((charging ? 0.25 + 0.5 * st.chargeAmt : 0) - S.chargeGlow.material.opacity) * ease(10);
       if (charging) S.chargeGlow.material.color.set(L.ELEMENTS[stage].color);
+      if (fp) S.chargeGlow.material.opacity = 0;          // first person: this glow would sit right on Chester's eyes; the pad and its beam of light show the charge instead
       S.chargeGlow.position.set(px * M, 1.1, py * M); S.chargeGlow.scale.setScalar(2.4 + st.chargeAmt * 1.4 + (st.chargeAmt >= 1 ? 0.3 * Math.sin(t * 12) : 0));
 
       // ---------- shots and punches ----------
@@ -2356,6 +2464,7 @@
       const wantDark = dead ? 0.9 : 0.66;
       h.dark += (wantDark - h.dark) * ease(1.5);
       h.tint = dead ? 'rgba(140,220,120,0.06)' : 'rgba(90,40,160,0.07)';
+      if (fp) fpMarkersTick(h, S, L, t);
     },
   };
 
@@ -2366,6 +2475,7 @@
   // The whole pit stays on screen, as in Level 7, so he can always see who is coming.
   // ------------------------------------------------------------------------------------------
   LV.l8 = {
+    fp: true,        // can also be played through Chester's eyes
     hud: true,       // title, Horridors left, hearts, the goal line and the speaker line are painted on the flat canvas, which stays on top
     key(L) { return L.state.run || 0; },
     // The camera: how far back it stands, how much it leans towards Chester (sideways, towards the
@@ -2393,7 +2503,7 @@
       ];
 
       h.world({
-        width: L.W, height: L.H, solids, voidCover: true, rim: 80, wallH: 3.4,
+        width: L.W, height: L.H, solids, voidCover: true, rim: 80, wallH: h.fp ? 5.6 : 3.4,          // (first person: a high ceiling, so Mum's cage on its platform fits under it)
         seeds: [{ x: midX, y: A.y2 - 80 }],
         floors: [{ x: A.x1, y: STAGE_Y, w: A.x2 - A.x1, h: A.y2 - STAGE_Y, style: 'check', a: '#2d2836', b: '#25212d', size: 80 }],
         lamps: [],
@@ -2568,7 +2678,8 @@
       h.mesh(b, true);
 
       // ---------- the Horridors: their pictures wait off stage until the flat game sends them in ----------
-      const HT = { socky: 3.2, expre: 3.4, exlena: 3.5, drip: 2.6 }, GHOST = { socky: '#8ae0ff', expre: '#ffb070', exlena: '#ff8ac8', drip: '#9af0dc' };
+      // (from above they are built big, because the pit is seen from far back; through Chester's eyes they are the sizes he met them at in the earlier levels)
+      const HT = h.fp ? { socky: 2.2, expre: 2.4, exlena: 2.5, drip: 1.9 } : { socky: 3.2, expre: 3.4, exlena: 3.5, drip: 2.6 }, GHOST = { socky: '#8ae0ff', expre: '#ffb070', exlena: '#ff8ac8', drip: '#9af0dc' };
       const mkSprite = (color, sx, sy, ro) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ color, depthTest: false, depthWrite: false, toneMapped: false })); s.scale.set(sx, sy, 1); s.renderOrder = ro; s.visible = false; h.add(s); return s; };
       S.mkFoe = (kind) => {
         const def = L.ENEMY_DEFS[kind];
@@ -2610,7 +2721,8 @@
       S.me = h.glow('#8ad8ff', 2.6, { opacity: 0.4 });          // a soft ring under Chester, so he is easy to find in a crowd
       S.inky = h.char('inkybin', 1.9, '#9affc8'); S.inky.autoFace = false;
       S.thistle = h.char('thistle', 2.1, '#ffe07a');          // a little bigger than usual: this room is seen from far back
-      S.chester = h.char('chester', 2.05, '#bfe8ff'); S.chester.autoFace = false;
+      S.chester = h.char('chester', 2.05, '#bfe8ff'); S.chester.autoFace = false; S.chester.self = true;
+      if (h.fp) fpMarkers(h, S);
       h.dark = 0.7; h.torch = 0.9;
       h.camScale = this.cam.keys.far; h.fogScale = 2.2;
     },
@@ -2634,7 +2746,9 @@
       const zf = Math.max(0, Math.min(1, (1 - S.zoom) / 0.36));
       const fx = S.cx + (px - S.cx) * C.lx, fy = S.cy - C.north + (py - S.cy) * (py > S.cy ? C.s : C.n);
       const cxm = (S.cageX + Math.max(S.cageX - 160, Math.min(S.cageX + 160, px))) / 2, cym = A.y1 + 50;
-      h.focus(fx + (cxm - fx) * zf, fy + (cym - fy) * zf);
+      const fp = h.fp, la = typeof p.fpa === 'number' ? p.fpa : 0, lc = Math.cos(la), ls = Math.sin(la);
+      if (fp) { h.focus(px, py); fpLook(h, p, playing); }
+      else h.focus(fx + (cxm - fx) * zf, fy + (cym - fy) * zf);
 
       // the bell rings when the match starts and whenever another Horridor comes in
       if (playing && !S.wasPlay) S.ding = 1.5;
@@ -2652,12 +2766,13 @@
       // ---------- Chester (he blinks for a moment after he is hit, and leans into a punch) ----------
       const pk = Math.max(0, Math.min(1, (p.punchT || 0) / 0.25));
       h.put(S.chester, px + face * 9 * pk, py + 6);
-      h.put(S.me, px, py + 6); S.me.material.opacity = 0.34 + 0.08 * Math.sin(t * 4);
+      h.put(S.me, px, py + 6); S.me.material.opacity = fp ? 0 : 0.34 + 0.08 * Math.sin(t * 4);
       S.chester.face = face;
       S.chester.lean = -face * 0.24 * pk;
       S.chester.alpha = st.hitCd > 0 && Math.sin(t * 30) > 0 ? 0.4 : 1;
       if (!playing) S.chester.moving = false;
       S.pow.material.opacity = pk * 0.95; S.pow.position.set((px + face * 40) * M, 1.05, py * M + 0.05); S.pow.scale.setScalar(0.9 + (1 - pk) * 1.3);
+      if (fp) { S.pow.position.set((px + lc * 46) * M, 1.0, (py + ls * 46) * M); S.pow.scale.setScalar(0.5 + (1 - pk) * 0.7); }          // first person: the punch lands just in front of his eyes
       // the next blast waits by his hand, in its element's colour
       {
         const el = EL[p.elemIdx || 0], show = playing && !freed && !!el;
@@ -2666,18 +2781,22 @@
         if (el) S.orb.material.color.set(el.color);
         S.orb.position.set((px - face * 16) * M, 1.5 + Math.sin(t * 5) * 0.06, py * M + 0.04);
         S.orb.scale.setScalar(ready ? 0.8 + 0.08 * Math.sin(t * 8) : 0.5);
+        // first person: the blast waits low in front of him on the right, like something held in his hand
+        if (fp) { S.orb.position.set((px + lc * 26 - ls * 13) * M, 0.92 + Math.sin(t * 5) * 0.02, (py + ls * 26 + lc * 13) * M); S.orb.scale.setScalar(ready ? 0.3 + 0.03 * Math.sin(t * 8) : 0.18); }
       }
 
       // Thistle and Inky Bin keep close, but stand a step behind Chester so they never hide him
       {
         const th = L.thistle; let gx = th.x + th.w / 2, gy = th.y + th.h / 2;
-        if (Math.hypot(gx - px, gy - py) < 56) { gx = px - face * 56; gy = py - 4; }
+        if (fp) { if (Math.hypot(gx - px, gy - py) < 60) { gx = px - lc * 60 + ls * 26; gy = py - ls * 60 - lc * 26; } }
+        else if (Math.hypot(gx - px, gy - py) < 56) { gx = px - face * 56; gy = py - 4; }
         if (S.tx == null || Math.hypot(gx - S.tx, gy - S.ty) > 400) { S.tx = gx; S.ty = gy; }
         S.tx += (gx - S.tx) * ease(9); S.ty += (gy - S.ty) * ease(9);
         h.put(S.thistle, S.tx, S.ty);
         S.thistle.alpha = th.hurtT > 0 && Math.sin(t * 30) > 0 ? 0.45 : 1;
         const ib = L.inkybin; let ix = ib.x + ib.w / 2, iy = ib.y + ib.h / 2;
-        if (Math.hypot(ix - px, iy - py) < 100) { ix = px - face * 108; iy = py + 16; }
+        if (fp) { if (Math.hypot(ix - px, iy - py) < 100) { ix = px - lc * 104 - ls * 30; iy = py - ls * 104 + lc * 30; } }
+        else if (Math.hypot(ix - px, iy - py) < 100) { ix = px - face * 108; iy = py + 16; }
         ix = Math.max(A.x1 + 30, Math.min(A.x2 - 30, ix)); iy = Math.min(A.y2 - 14, iy);
         if (S.ix == null || Math.hypot(ix - S.ix, iy - S.iy) > 400) { S.ix = ix; S.iy = iy; }
         S.ix += (ix - S.ix) * ease(7); S.iy += (iy - S.iy) * ease(7);
@@ -2811,6 +2930,7 @@
       const wantDark = freed ? 0.84 : (left === 0 ? 0.78 : 0.7);
       h.dark += (wantDark - h.dark) * ease(1.5);
       h.tint = freed ? 'rgba(255,190,110,0.04)' : (left === 0 ? 'rgba(120,120,200,0.05)' : 'rgba(170,40,70,0.06)');
+      if (fp) fpMarkersTick(h, S, L, t);
     },
   };
 })();

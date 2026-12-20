@@ -116,6 +116,7 @@
   function keyup(e) { keys.delete((e.key || '').toLowerCase()); }
   function blur() { keys.clear(); }
   const wasPressed = (...ks) => ks.some(k => justPressed.has(k));
+  const isDown = (...ks) => ks.some(k => keys.has(k));
 
   // ---------- Audio ----------
   let audioCtx = null, masterGain = null;
@@ -555,11 +556,31 @@
 
     // Input
     let dx = 0, dy = 0;
-    if (keys.has('arrowleft')  || keys.has('a')) { dx -= 1; player.facing = -1; }
-    if (keys.has('arrowright') || keys.has('d')) { dx += 1; player.facing = 1; }
-    if (keys.has('arrowup')    || keys.has('w')) dy -= 1;
-    if (keys.has('arrowdown')  || keys.has('s')) dy += 1;
-    if (dx && dy) { dx *= 0.707; dy *= 0.707; }
+    const fp = fpOn();
+    if (wasPressed('v') && window.HorridorsFP && window.HorridorsFP.can(5)) window.HorridorsFP.toggle();
+    if (fp) {
+      // First person: walking is measured from the way Chester is looking (see fp-view.js). The look angle lives in player.fpa.
+      if (typeof player.fpa !== 'number') player.fpa = player.facing >= 0 ? 0 : Math.PI;
+      // While Thistle is signalling, Chester turns to watch her (from above, the camera drifts over to her cell in the same way).
+      if (state.showingPattern && !state.thistleFreed) {
+        const want = Math.atan2(THISTLE.y2 - 115 - (player.y + player.h / 2), (THISTLE.x1 + THISTLE.x2) / 2 - (player.x + player.w / 2));
+        const diff = Math.atan2(Math.sin(want - player.fpa), Math.cos(want - player.fpa));
+        if (Math.abs(diff) > 0.06) player.fpa += Math.sign(diff) * Math.min(Math.abs(diff), 2.6 * dt);
+        player.pitch = (player.pitch || 0) * Math.exp(-4 * dt);
+      }
+      const m = window.HorridorsFP.walk(player, dt, isDown, 'fpa');
+      dx = m.dx; dy = m.dy;
+      player.fpMove = !!(dx || dy);
+      player.facing = Math.cos(player.fpa) >= 0 ? 1 : -1;
+      if (player.fpMove) player.walkPhase = (player.walkPhase || 0) + dt * 9;
+    } else {
+      if (keys.has('arrowleft')  || keys.has('a')) { dx -= 1; player.facing = -1; }
+      if (keys.has('arrowright') || keys.has('d')) { dx += 1; player.facing = 1; }
+      if (keys.has('arrowup')    || keys.has('w')) dy -= 1;
+      if (keys.has('arrowdown')  || keys.has('s')) dy += 1;
+      if (dx && dy) { dx *= 0.707; dy *= 0.707; }
+      player.fpa = undefined; player.pitch = 0; player.fpMove = false;
+    }
     const SPEED = 180;
     moveWithCollision(player, dx * SPEED * dt, dy * SPEED * dt);
     if (dx !== 0 || dy !== 0) player.step += dt * 8;
@@ -571,6 +592,9 @@
         if (d < 60) { pressSwitch(sw.id); break; }
       }
     }
+    // First person: a small marker on the switch the Use button will press, and the gold arrow over the next thing to do
+    L5_3D.mark = fp ? fpMark() : null;
+    L5_3D.guide = fp ? window.HorridorsFP.guide(l5Goal(), dt, !!state.showingPattern) : null;
 
     // Follower Thistle — follow Chester
     if (state.thistleCompanion) {
@@ -640,6 +664,43 @@
 
     justPressed.clear();
   }
+
+  // ---------- First person (through Chester's eyes) ----------
+  // Everything here is switched off unless the first-person picture is really on screen,
+  // so the game from above plays exactly as before.
+  function fpOn() { const f = window.HorridorsFP; return !!(f && f.active(5)); }
+  function fpMark() {
+    if (state.thistleFreed || state.showingPattern || !state.pattern.length) return null;
+    for (const sw of SWITCHES) {
+      const d = Math.hypot((player.x + player.w/2) - (sw.x + sw.w/2), (player.y + player.h/2) - (sw.y + sw.h/2));
+      if (d < 60) return { x: sw.x + sw.w / 2, y: sw.y + sw.h / 2, top: 1.15 };
+    }
+    return null;
+  }
+  // The next thing Chester needs to do, as a spot in the level (or null when there is nothing to point at).
+  function l5Goal() {
+    if (state.scene !== 'play' || state.ending) return null;
+    if (state.thistleFreed) return { x: EXIT.x + EXIT.w / 2, y: EXIT.y + EXIT.h / 2, top: 1.7, key: 'exit' };
+    const watch = { x: (THISTLE.x1 + THISTLE.x2) / 2, y: THISTLE.y2 - 115, top: 2.25, key: 'watch' };
+    if (state.showingPattern || !state.pattern.length || state.stage >= state.patternLen.length || state.missCooldown > 0) return watch;
+    const sw = SWITCHES[state.pattern[state.playerSeq.length]];
+    return sw ? { x: sw.x + sw.w / 2, y: sw.y + sw.h / 2, top: 2.2, key: 'sw' + state.stage + ':' + state.playerSeq.length } : watch;
+  }
+  function fpHud() {
+    const FPH = window.HorridorsFP;
+    const px = player.x + player.w / 2, py = player.y + player.h / 2;
+    const rects = [{ x: 60, y: CORRIDOR.y1, w: WORLD_W - 120, h: CORRIDOR.y2 - CORRIDOR.y1, color: '#5a4c74' }];
+    for (const c of CELLS) rects.push({ x: c.x1 + 10, y: c.y1, w: c.x2 - c.x1 - 20, h: c.y2 - c.y1 - 10, color: c === THISTLE ? '#b8963c' : '#3c3650' });
+    for (const sw of SWITCHES) rects.push({ x: sw.x - 10, y: sw.y - 20, w: sw.w + 20, h: sw.h + 20, color: sw.color });
+    rects.push({ x: EXIT.x + 20, y: EXIT.y, w: EXIT.w, h: EXIT.h, color: state.thistleFreed ? '#64f08c' : '#3a3a48' });
+    const P = { x: px, y: py, facing: typeof player.fpa === 'number' ? player.fpa : 0 };
+    FPH.hud({ bounds: { x: 40, y: 120, w: WORLD_W - 80, h: CORRIDOR.y2 - 100 }, rects, doors: [], player: P, goal: state.scene === 'play' ? L5_3D.guide : null, threats: [], warn: null, time: FPH.time() });
+  }
+  // Tell the player how the controls work whenever the view is switched during play.
+  window.addEventListener('horridors:view', (e) => {
+    if (!running || state.scene !== 'play') return;
+    speak(window.HorridorsFP.switchWords(!!(e.detail && e.detail.view === 'fp')), e.detail && e.detail.view === 'fp' ? 5200 : 2600);
+  });
 
   function l5DoneIds() {
     const done = new Set();
@@ -929,10 +990,11 @@
   }
 
   // Everything the 3D view needs to draw this level. The game rules above stay exactly as they are.
-  const L5_3D = { W: WORLD_W, H: WORLD_H, CORRIDOR, CELLS, SWITCHES, THISTLE, EXIT, obstacles, coins, player, state };
+  const L5_3D = { W: WORLD_W, H: WORLD_H, CORRIDOR, CELLS, SWITCHES, THISTLE, EXIT, obstacles, coins, player, state, guide: null, mark: null };
 
   function render() {
     if (window.H3D && window.H3D.frame('l5', L5_3D)) {
+      if (window.HorridorsFP) { window.HorridorsFP.play(fpOn() && state.scene === 'play' && !cutscene.active); if (fpOn()) fpHud(); }
       ctx.clearRect(0, 0, VIEW_W, VIEW_H);     // the flat canvas stays on top, see-through, for the words
       drawL5Gem(true);                         // picking these two up is worked out where they are drawn
       drawL5Earth(true);
@@ -1024,7 +1086,7 @@
     state.missCooldown = 0;
     state.speakerLine = null; state.speakerT = 0;
     for (const o of state.objectives) o.done = false;
-    player.x = 140; player.y = 540; player.vx = 0; player.vy = 0;
+    player.x = 140; player.y = 540; player.vx = 0; player.vy = 0; player.facing = 1; player.fpa = undefined; player.pitch = 0;
     window._l5Gem = null;
     buildWorld();
   }
@@ -1138,7 +1200,7 @@
     },
   };
   window.__level5 = {
-    state, player, coins, obstacles,
+    state, player, coins, obstacles, SWITCHES, EXIT, goal: l5Goal,
     teleport: (x, y) => { player.x = x; player.y = y; },
     pressSwitch, freeThistle, rollPattern, startShowing,
   };

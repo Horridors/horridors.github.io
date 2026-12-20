@@ -82,6 +82,7 @@
   }
   function keyup(e) { keys.delete((e.key || '').toLowerCase()); }
   function blur() { keys.clear(); }
+  const isDown = (...ks) => ks.some(k => keys.has(k));
   const wasPressed = (...ks) => ks.some(k => justPressed.has(k));
 
   // ---------- Audio ----------
@@ -375,8 +376,10 @@
     // Faster base zap, and throw a spread (3 projectiles: straight + ±15° angles)
     const baseVx = dx / d, baseVy = dy / d;
     const _dL7 = (window.__difficulty && window.__difficulty.get()) || { speedMul: 1 };
-    const SPEED = 240 * _dL7.speedMul;
-    const angles = [0, 0.26, -0.26]; // center + ~15° spread
+    // First person on Easy: Chester cannot see a punch coming from behind, so they fly a little slower.
+    const SPEED = 240 * _dL7.speedMul * ((fpOn() && window.HorridorsFP.tier() === 'easy') ? FP_EASY_SLOW : 1);
+    // (and on Easy in first person he throws one punch at a time, not three, so one step to the side always gets clear)
+    const angles = (fpOn() && window.HorridorsFP.tier() === 'easy') ? [0] : [0, 0.26, -0.26]; // center + ~15° spread
     for (const a of angles) {
       const cs = Math.cos(a), sn = Math.sin(a);
       const vx = (baseVx * cs - baseVy * sn) * SPEED;
@@ -412,13 +415,35 @@
 
     // Input
     let dx = 0, dy = 0;
-    if (keys.has('arrowleft') || keys.has('a')) { dx -= 1; player.facing = -1; }
-    if (keys.has('arrowright') || keys.has('d')) { dx += 1; player.facing = 1; }
-    if (keys.has('arrowup') || keys.has('w')) dy -= 1;
-    if (keys.has('arrowdown') || keys.has('s')) dy += 1;
-    if (dx && dy) { dx *= 0.707; dy *= 0.707; }
+    const fp = fpOn();
+    if (wasPressed('v') && window.HorridorsFP && window.HorridorsFP.can(7)) window.HorridorsFP.toggle();
+    if (fp) {
+      // First person: walking is measured from the way Chester is looking (see fp-view.js). The look angle lives in player.fpa.
+      if (typeof player.fpa !== 'number') player.fpa = -Math.PI / 2;       // he starts out looking up the room at Blacky Pants
+      const m = window.HorridorsFP.walk(player, dt, isDown, 'fpa');
+      dx = m.dx; dy = m.dy;
+      player.fpMove = !!(dx || dy);
+      player.facing = Math.cos(player.fpa) >= 0 ? 1 : -1;
+      if (player.fpMove) player.walkPhase = (player.walkPhase || 0) + dt * 9;
+    } else {
+      if (keys.has('arrowleft') || keys.has('a')) { dx -= 1; player.facing = -1; }
+      if (keys.has('arrowright') || keys.has('d')) { dx += 1; player.facing = 1; }
+      if (keys.has('arrowup') || keys.has('w')) dy -= 1;
+      if (keys.has('arrowdown') || keys.has('s')) dy += 1;
+      if (dx && dy) { dx *= 0.707; dy *= 0.707; }
+      player.fpa = undefined; player.pitch = 0; player.fpMove = false;
+    }
+    L7_3D.guide = fp ? window.HorridorsFP.guide(l7Goal(), dt, false) : null;
     const SPEED = 210;
     moveWithCollision(player, dx * SPEED * dt, dy * SPEED * dt);
+    // First person: each pylon's post stands just behind its pad. From above Chester's picture simply passes in front of it;
+    // through his own eyes he would walk into the middle of it, so here the post is solid.
+    if (fp) for (const q of PYLONS) {
+      const o = { x: q.x + q.w / 2 - 30, y: q.y + q.h / 2 - 86, w: 60, h: 48 };
+      if (!rectIntersect(player, o)) continue;
+      const l = player.x + player.w - o.x, r = o.x + o.w - player.x, u = player.y + player.h - o.y, d = o.y + o.h - player.y, m = Math.min(l, r, u, d);
+      if (m === l) player.x = o.x - player.w; else if (m === r) player.x = o.x + o.w; else if (m === u) player.y = o.y - player.h; else player.y = o.y + o.h;
+    }
 
     // Thistle follows player
     thistle.trail.push({ x: player.x, y: player.y });
@@ -540,6 +565,45 @@
     if (window.HorridorsTasks) window.HorridorsTasks.refresh('l7', l7DoneIds);
     justPressed.clear();
   }
+
+  // ---------- First person (through Chester's eyes) ----------
+  // Everything here is switched off unless the first-person picture is really on screen,
+  // so the game from above plays exactly as before.
+  const FP_EASY_SLOW = 0.72;
+  function fpOn() { const f = window.HorridorsFP; return !!(f && f.active(7)); }
+  // The next thing Chester needs to do, as a spot in the level: the pylon to stand on, then Blacky Pants once it is charged.
+  function l7Goal() {
+    if (state.scene !== 'play' || state.boss.state !== 'ready') return null;
+    const id = currentExpectedId(); if (!id) return null;
+    if (state.charge === id && state.chargeAmt >= 1) return { x: state.boss.x + state.boss.w / 2, y: state.boss.y + state.boss.h - 10, top: 3.0, key: 'fire' + (state.round || 1) + id };
+    const p = PYLONS.find((q) => q.id === id);
+    return p ? { x: p.x + p.w / 2, y: p.y + p.h / 2, top: 2.2, key: 'pylon' + (state.round || 1) + id } : null;
+  }
+  function fpHud() {
+    const FPH = window.HorridorsFP;
+    const px = player.x + player.w / 2, py = player.y + player.h / 2;
+    const rects = [{ x: ARENA.x1, y: ARENA.y1, w: ARENA.x2 - ARENA.x1, h: ARENA.y2 - ARENA.y1, color: '#3a3448' }];
+    for (const p of PYLONS) rects.push({ x: p.x - 8, y: p.y - 8, w: p.w + 16, h: p.h + 16, color: p.color });
+    const P = { x: px, y: py, facing: typeof player.fpa === 'number' ? player.fpa : 0 };
+    const threats = [];
+    let warn = null, wd = 340;
+    if (state.scene === 'play' && state.boss.state === 'ready') {
+      threats.push({ x: state.boss.x + state.boss.w / 2, y: state.boss.y + state.boss.h / 2, color: '#ff4a5a' });
+      for (const z of bossZaps) {
+        threats.push({ x: z.x, y: z.y, color: '#c9a0ff' });
+        // only warn about a punch that is flying towards Chester and that he is not already looking at
+        const dx = px - z.x, dy = py - z.y, d = Math.hypot(dx, dy) || 1, sp = Math.hypot(z.vx, z.vy) || 1;
+        const closing = (dx * z.vx + dy * z.vy) / (d * sp);
+        if (d < wd && closing > 0.9) { const w = FPH.where(P, z.x, z.y); if (w !== 'in front of you') { wd = d; warn = 'Punch coming ' + (w === 'behind you' ? 'from behind you' : w) + '. Step to the side'; } }
+      }
+    }
+    FPH.hud({ bounds: { x: ARENA.x1 - 20, y: ARENA.y1 - 20, w: ARENA.x2 - ARENA.x1 + 40, h: ARENA.y2 - ARENA.y1 + 40 }, rects, doors: [], player: P, goal: state.scene === 'play' ? L7_3D.guide : null, threats, warn, time: FPH.time() });
+  }
+  // Tell the player how the controls work whenever the view is switched during play.
+  window.addEventListener('horridors:view', (e) => {
+    if (!running || state.scene !== 'play') return;
+    speak(window.HorridorsFP.switchWords(!!(e.detail && e.detail.view === 'fp')), e.detail && e.detail.view === 'fp' ? 5200 : 2600);
+  });
 
   function l7DoneIds() {
     const done = new Set();
@@ -828,10 +892,11 @@
   }
 
   // Everything the 3D view needs to draw this room (see h3d-levels.js, LV.l7)
-  const L7_3D = { W: WORLD_W, H: WORLD_H, ARENA, PYLONS, ELEMENTS, obstacles, projectiles, bossZaps, player, thistle, state };
+  const L7_3D = { W: WORLD_W, H: WORLD_H, ARENA, PYLONS, ELEMENTS, obstacles, projectiles, bossZaps, player, thistle, state, guide: null, mark: null };
 
   function render() {
     if (window.H3D && window.H3D.frame('l7', L7_3D)) {
+      if (window.HorridorsFP) { window.HorridorsFP.play(fpOn() && state.scene === 'play' && !cutscene.active); if (fpOn()) fpHud(); }
       // The room is drawn in 3D underneath; this canvas only carries the words on top
       ctx.clearRect(0, 0, VIEW_W, VIEW_H);
       drawHUD();
@@ -953,7 +1018,7 @@
     state.shieldBonus = (W && W.hasPowerup('shield')) ? 1.0 : 0;
     state.speakerLine = null; state.speakerT = 0; state.ending = false;
     state.objectives.forEach(o => o.done = false);
-    player.x = WORLD_W/2 - 11; player.y = ARENA.y2 - 80;
+    player.x = WORLD_W/2 - 11; player.y = ARENA.y2 - 80; player.fpa = undefined; player.pitch = 0;
     thistle.x = WORLD_W/2 - 40; thistle.y = ARENA.y2 - 80; thistle.trail = [];
     projectiles.length = 0; bossZaps.length = 0;
     buildWorld();
@@ -1050,7 +1115,7 @@
   };
   // Handle for automated checks (same idea as the other levels)
   window.__level7 = {
-    state, player, thistle, projectiles, bossZaps, PYLONS, ELEMENTS,
+    state, player, thistle, projectiles, bossZaps, PYLONS, ELEMENTS, obstacles, goal: l7Goal,
     teleport: (x, y) => { player.x = x; player.y = y; thistle.trail.length = 0; },
     press: (k) => { justPressed.add(String(k)); },
     bossPunch,

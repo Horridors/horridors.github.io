@@ -103,6 +103,7 @@
   }
   function keyup(e) { keys.delete((e.key || '').toLowerCase()); }
   function blur() { keys.clear(); }
+  const isDown = (...ks) => ks.some(k => keys.has(k));
   const wasPressed = (...ks) => ks.some(k => justPressed.has(k));
 
   // ---------- Audio ----------
@@ -430,7 +431,8 @@
     const near = nearestEnemy(cx, cy, 70);
     if (near) {
       near.e.hp -= 1; near.e.hurtT = 0.3;
-      near.e.vx += player.facing * 160;
+      if (fpOn() && typeof player.fpa === 'number') { near.e.vx += Math.cos(player.fpa) * 160; near.e.vy += Math.sin(player.fpa) * 160; }
+      else near.e.vx += player.facing * 160;
       state.screenShake = 0.25;
       sfx('hit');
       if (near.e.hp <= 0) killEnemy(near.e);
@@ -441,7 +443,18 @@
     const el = GRABPACK_ELEMENTS[elemIdx];
     const cx = player.x + player.w/2, cy = player.y + player.h/2;
     // Auto-aim at nearest living enemy anywhere in arena
-    const near = nearestEnemy(cx, cy, 1e9);
+    let near = nearestEnemy(cx, cy, 1e9);
+    // First person: the blast goes to the Horridor Chester is looking at. If he is not looking at one it still finds the nearest, as it does from above.
+    if (fpOn() && typeof player.fpa === 'number') {
+      let best = null, bestA = 0.6;
+      for (const e of enemies) {
+        if (e.dead) continue;
+        const ex = e.x + e.w / 2 - cx, ey = e.y + e.h / 2 - cy;
+        let a = Math.atan2(ey, ex) - player.fpa; while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2;
+        if (Math.abs(a) < bestA) { bestA = Math.abs(a); best = e; }
+      }
+      if (best) near = { e: best };
+    }
     let dx, dy;
     if (near) {
       const tx = near.e.x + near.e.w/2, ty = near.e.y + near.e.h/2;
@@ -449,6 +462,7 @@
       dx = (tx - cx) / d; dy = (ty - cy) / d;
     } else {
       dx = player.facing; dy = 0;
+      if (fpOn() && typeof player.fpa === 'number') { dx = Math.cos(player.fpa); dy = Math.sin(player.fpa); }
     }
     const spd = 420;
     projectiles.push({
@@ -531,7 +545,7 @@
     spawnEnemies(true);
     state.cageBroken = 0;
     state.objectives.forEach(o => o.done = false);
-    player.x = ARENA.x1 + 200; player.y = ARENA.y2 - 120;
+    player.x = ARENA.x1 + 200; player.y = ARENA.y2 - 120; player.fpa = undefined; player.pitch = 0;
     thistle.x = ARENA.x1 + 260; thistle.y = ARENA.y2 - 110;
     inkybin.x = ARENA.x1 + 320; inkybin.y = ARENA.y2 - 100;
   }
@@ -631,7 +645,9 @@
     const nx = dx / d, ny = dy / d;
     // Apply velocity (knockback decays)
     e.vx *= 0.86; e.vy *= 0.86;
-    const _dL8 = (window.__difficulty && window.__difficulty.get()) || { speedMul: 1, aggroMul: 1 };
+    let _dL8 = (window.__difficulty && window.__difficulty.get()) || { speedMul: 1, aggroMul: 1 };
+    // First person on Easy: Chester cannot see who is behind him, so the Horridors and their shots are a little slower.
+    if (fpOn() && window.HorridorsFP.tier() === 'easy') _dL8 = { speedMul: _dL8.speedMul * FP_EASY_SLOW, aggroMul: _dL8.aggroMul };
     const sp = def.speed * _dL8.speedMul;
     const moveX = nx * sp * dt + e.vx * dt;
     const moveY = ny * sp * dt + e.vy * dt;
@@ -707,16 +723,51 @@
 
     // Player movement
     let dx = 0, dy = 0;
-    if (keys.has('arrowleft')  || keys.has('a')) dx -= 1;
-    if (keys.has('arrowright') || keys.has('d')) dx += 1;
-    if (keys.has('arrowup')    || keys.has('w')) dy -= 1;
-    if (keys.has('arrowdown')  || keys.has('s')) dy += 1;
-    if (dx || dy) {
-      const m = Math.hypot(dx, dy) || 1; dx /= m; dy /= m;
-      const spd = 220 * dt;
-      moveWithCollision(player, dx * spd, dy * spd);
-      if (dx !== 0) player.facing = dx > 0 ? 1 : -1;
+    const fp = fpOn();
+    if (wasPressed('v') && window.HorridorsFP && window.HorridorsFP.can(8)) window.HorridorsFP.toggle();
+    if (fp) {
+      // First person: walking is measured from the way Chester is looking (see fp-view.js). The look angle lives in player.fpa.
+      if (typeof player.fpa !== 'number') {
+        // The start of a round. From above the first Horridor comes in right beside Chester; through his own eyes that
+        // would fill the whole screen, so here it starts a few steps away, towards the middle of the pit, and he starts out looking at it.
+        const cx = player.x + player.w / 2, cy = player.y + player.h / 2;
+        let ax = WORLD_W / 2 - cx, ay = (ARENA.y1 + ARENA.y2) / 2 - cy; const al = Math.hypot(ax, ay) || 1; ax /= al; ay /= al;
+        let k = 0;
+        for (const e of enemies) {
+          if (e.dead || Math.hypot(e.x + e.w / 2 - cx, e.y + e.h / 2 - cy) > 240) continue;
+          const sp = (k++ ? 0.7 : 0), c = Math.cos(sp), sn = Math.sin(sp);
+          e.x = cx + (ax * c - ay * sn) * 270 - e.w / 2; e.y = cy + (ax * sn + ay * c) * 270 - e.h / 2;
+          e.x = Math.max(ARENA.x1, Math.min(ARENA.x2 - e.w, e.x)); e.y = Math.max(ARENA.y1, Math.min(ARENA.y2 - e.h, e.y));
+        }
+        const n = nearestEnemy(cx, cy, 1e9);
+        const tx = n ? n.e.x + n.e.w / 2 : cage.x + cage.w / 2, ty = n ? n.e.y + n.e.h / 2 : cage.y + cage.h;
+        player.fpa = Math.atan2(ty - cy, tx - cx);
+      }
+      const m = window.HorridorsFP.walk(player, dt, isDown, 'fpa');
+      // when the cage breaks open the view turns to Mum, so he never misses her stepping out
+      if (state.motherFreed) {
+        let a = Math.atan2(mother.y + 30 - (player.y + player.h / 2), mother.x + 25 - (player.x + player.w / 2)) - player.fpa;
+        while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2;
+        player.fpa += Math.max(-2.6 * dt, Math.min(2.6 * dt, a)); player.pitch = (player.pitch || 0) * Math.exp(-3 * dt);
+      }
+      dx = m.dx; dy = m.dy;
+      player.fpMove = !!(dx || dy);
+      player.facing = Math.cos(player.fpa) >= 0 ? 1 : -1;
+      if (player.fpMove) { player.walkPhase = (player.walkPhase || 0) + dt * 9; const spd = 220 * dt; moveWithCollision(player, dx * spd, dy * spd); }
+    } else {
+      if (keys.has('arrowleft')  || keys.has('a')) dx -= 1;
+      if (keys.has('arrowright') || keys.has('d')) dx += 1;
+      if (keys.has('arrowup')    || keys.has('w')) dy -= 1;
+      if (keys.has('arrowdown')  || keys.has('s')) dy += 1;
+      if (dx || dy) {
+        const m = Math.hypot(dx, dy) || 1; dx /= m; dy /= m;
+        const spd = 220 * dt;
+        moveWithCollision(player, dx * spd, dy * spd);
+        if (dx !== 0) player.facing = dx > 0 ? 1 : -1;
+      }
+      player.fpa = undefined; player.pitch = 0; player.fpMove = false;
     }
+    L8_3D.guide = fp ? window.HorridorsFP.guide(l8Goal(), dt, false) : null;
     // Punch / cage bash (A button / E / Space / Enter)
     if (wasPressed('e', ' ', 'enter')) {
       // Near cage & all enemies defeated?
@@ -757,6 +808,12 @@
     // Enemies — stagger-spawn any pending waves first
     tickWaveSpawns(dt);
     for (const e of enemies) updateEnemy(e, dt);
+    // First person: a Horridor never stands closer than this, so it cannot fill the whole screen (it can still reach him, and he can still punch it)
+    if (fp) for (const e of enemies) {
+      if (e.dead) continue;
+      const ex = e.x + e.w / 2 - (player.x + player.w / 2), ey = e.y + e.h / 2 - (player.y + player.h / 2), d = Math.hypot(ex, ey);
+      if (d < 52) { const k = (52 - d) / (d || 1); e.x += (d ? ex : 1) * k; e.y += (d ? ey : 0) * k; }
+    }
 
     // Projectiles
     for (let i = projectiles.length - 1; i >= 0; i--) {
@@ -808,6 +865,48 @@
       cam.y += (Math.random() - 0.5) * 10 * state.screenShake;
     }
   }
+
+  // ---------- First person (through Chester's eyes) ----------
+  // Everything here is switched off unless the first-person picture is really on screen,
+  // so the game from above plays exactly as before.
+  const FP_EASY_SLOW = 0.72;
+  function fpOn() { const f = window.HorridorsFP; return !!(f && f.active(8)); }
+  // The next thing Chester needs to do, as a spot in the level: the nearest Horridor still standing, then Mum's cage.
+  function l8Goal() {
+    if (state.scene !== 'play' || state.motherFreed) return null;
+    const cx = player.x + player.w / 2, cy = player.y + player.h / 2;
+    const n = nearestEnemy(cx, cy, 1e9);
+    if (n) return { x: n.e.x + n.e.w / 2, y: n.e.y + n.e.h * 0.55, top: 2.9, key: 'foe' + (state.round || 1) };
+    if (waveIdx < WAVE_QUEUE.length || !state.objectives[0].done) return null;          // the next Horridor, or the next round, is on its way in
+    return { x: cage.x + cage.w / 2, y: cage.y + cage.h + 24, top: 2.4, key: 'cage' };
+  }
+  function fpHud() {
+    const FPH = window.HorridorsFP;
+    const px = player.x + player.w / 2, py = player.y + player.h / 2;
+    const rects = [{ x: ARENA.x1, y: ARENA.y1, w: ARENA.x2 - ARENA.x1, h: ARENA.y2 - ARENA.y1, color: '#3a3448' }, { x: cage.x, y: cage.y, w: cage.w, h: cage.h, color: '#ffd27a' }];
+    const P = { x: px, y: py, facing: typeof player.fpa === 'number' ? player.fpa : 0 };
+    const threats = [];
+    let warn = null, wd = 300;
+    if (state.scene === 'play' && !state.motherFreed) {
+      for (const e of enemies) {
+        if (e.dead) continue;
+        const ex = e.x + e.w / 2, ey = e.y + e.h / 2, d = Math.hypot(ex - px, ey - py);
+        threats.push({ x: ex, y: ey, color: '#ff4a5a' });
+        // a Horridor that is close and out of sight
+        if (d < 170 && d < wd) { const w = FPH.where(P, ex, ey); if (w !== 'in front of you') { wd = d; warn = ((ENEMY_DEFS[e.kind] || {}).name || 'A Horridor').replace(/ \(.*\)$/, '') + ' is ' + w; } }
+      }
+      for (const z of projectiles) {
+        if (z.team !== 'enemy') continue;
+        threats.push({ x: z.x, y: z.y, color: '#9ad0ff' });
+      }
+    }
+    FPH.hud({ bounds: { x: ARENA.x1 - 20, y: ARENA.y1 - 20, w: ARENA.x2 - ARENA.x1 + 40, h: ARENA.y2 - ARENA.y1 + 40 }, rects, doors: [], player: P, goal: state.scene === 'play' ? L8_3D.guide : null, threats, warn, time: FPH.time() });
+  }
+  // Tell the player how the controls work whenever the view is switched during play.
+  window.addEventListener('horridors:view', (e) => {
+    if (!running || state.scene !== 'play') return;
+    speak(window.HorridorsFP.switchWords(!!(e.detail && e.detail.view === 'fp')), e.detail && e.detail.view === 'fp' ? 5200 : 2600);
+  });
 
   function followerUpdate(f, dt, followDist, maxSpeed, smoothing) {
     const tx = player.x - (f === thistle ? 30 : 44);
@@ -1191,10 +1290,11 @@
   }
 
   // Everything the 3D view needs to draw the pit (see h3d-levels.js, LV.l8)
-  const L8_3D = { W: WORLD_W, H: WORLD_H, ARENA, ENEMY_DEFS, ENEMY_CHAR, ELEMENTS: GRABPACK_ELEMENTS, enemies, projectiles, player, thistle, inkybin, cage, mother, state, left: horridorsLeft };
+  const L8_3D = { W: WORLD_W, H: WORLD_H, ARENA, ENEMY_DEFS, ENEMY_CHAR, ELEMENTS: GRABPACK_ELEMENTS, enemies, projectiles, player, thistle, inkybin, cage, mother, state, left: horridorsLeft, guide: null, mark: null };
 
   function render() {
     if (window.H3D && window.H3D.frame('l8', L8_3D)) {
+      if (window.HorridorsFP) { window.HorridorsFP.play(fpOn() && state.scene === 'play'); if (fpOn()) fpHud(); }
       // The pit is drawn in 3D underneath; this canvas only carries the words on top
       ctx.clearRect(0, 0, VIEW_W, VIEW_H);
       drawHUD();
@@ -1265,7 +1365,7 @@
     state.victory = false; state.endingT = 0;
     state.screenFlash = 0; state.screenShake = 0;
     state.objectives.forEach(o => o.done = false);
-    player.x = ARENA.x1 + 200; player.y = ARENA.y2 - 120; player.facing = 1;
+    player.x = ARENA.x1 + 200; player.y = ARENA.y2 - 120; player.facing = 1; player.fpa = undefined; player.pitch = 0;
     thistle.x = ARENA.x1 + 260; thistle.y = ARENA.y2 - 110; thistle.trail = [];
     thistle.atkCd = 0.8; thistle.hurtT = 0;
     inkybin.x = ARENA.x1 + 320; inkybin.y = ARENA.y2 - 100; inkybin.trail = [];
@@ -1375,7 +1475,7 @@
   };
   // Handle for automated checks (same idea as the other levels)
   window.__level8 = {
-    state, player, thistle, inkybin, enemies, projectiles, cage, mother, WAVE_QUEUE,
+    state, player, thistle, inkybin, enemies, projectiles, cage, mother, WAVE_QUEUE, ARENA, goal: l8Goal,
     teleport: (x, y) => { player.x = x; player.y = y; thistle.x = x - 30; thistle.y = y + 4; inkybin.x = x - 44; inkybin.y = y + 18; },
     press: (k) => { justPressed.add(String(k)); },
     waves: () => ({ idx: waveIdx, total: WAVE_QUEUE.length, left: horridorsLeft() }),
