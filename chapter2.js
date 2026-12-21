@@ -60,6 +60,69 @@
     window.location.href = './chapter2.html?level=' + n;
   }
 
+  // Every level's menus get the same row of level buttons, so any level can be picked from any level.
+  // The buttons are made here (not inside the locked level files), so new levels show up everywhere.
+  function addLevelPickers(code) {
+    var spots = [['c2-start-back', 'c2-start-l'], ['c2-win-exit', 'c2-win-l']];
+    for (var s = 0; s < spots.length; s++) {
+      var anchor = document.getElementById(spots[s][0]);
+      var box = anchor && anchor.parentNode;
+      if (!box || box.querySelector('.c2s-levels')) continue;
+      // the level's own buttons for other levels are replaced by the full row
+      var old = box.querySelectorAll('button[id^="' + spots[s][1] + '"]');
+      for (var i = 0; i < old.length; i++) { old[i].classList.add('c2s-old'); old[i].setAttribute('aria-hidden', 'true'); old[i].tabIndex = -1; }
+      var row = document.createElement('div');
+      row.className = 'c2s-levels' + (LEVELS > 8 ? ' many' : '');
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', 'Pick a level');
+      row.style.setProperty('--c2s-cols', String(LEVELS <= 8 ? LEVELS : Math.ceil(LEVELS / 2)));
+      var lab = document.createElement('span');
+      lab.textContent = 'Level';
+      lab.setAttribute('aria-hidden', 'true');
+      row.appendChild(lab);
+      for (var n = 1; n <= LEVELS; n++) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'c2s-lv' + (n === level ? ' on' : '');
+        b.textContent = String(n);
+        b.setAttribute('data-level', String(n));
+        if (n === level) { b.setAttribute('aria-current', 'true'); b.setAttribute('aria-label', 'Level ' + n + ', this level'); }
+        else {
+          b.setAttribute('aria-label', 'Go to Level ' + n);
+          b.addEventListener('click', (function (k) { return function (e) { e.stopPropagation(); goLevel(k, code); }; })(n));
+        }
+        row.appendChild(b);
+      }
+      box.insertBefore(row, box.firstChild);
+    }
+  }
+
+  // A menu that is too tall for the screen is made a little smaller, so no button is ever cut off the bottom.
+  function fitPanels() {
+    var panels = document.querySelectorAll('.c2-overlay:not(.hidden) > .c2-panel');
+    for (var i = 0; i < panels.length; i++) {
+      var p = panels[i], z = 1;
+      p.style.zoom = '';
+      if (!p.clientHeight) continue;
+      for (var k = 0; k < 6 && z > 0.56; k++) {
+        if (p.scrollHeight - p.clientHeight <= 1) break;
+        z = Math.max(0.55, z * (p.clientHeight / p.scrollHeight) * 0.99);
+        p.style.zoom = String(Math.round(z * 1000) / 1000);
+      }
+    }
+  }
+  function watchPanels() {
+    fitPanels();
+    try {
+      var mo = new MutationObserver(fitPanels);            // runs before the screen is drawn, so there is no jump
+      var ovs = document.querySelectorAll('.c2-overlay');
+      for (var i = 0; i < ovs.length; i++) mo.observe(ovs[i], { attributes: true, attributeFilter: ['class'], childList: true, characterData: true, subtree: true });
+    } catch (e) {}
+    window.addEventListener('resize', fitPanels);
+    window.addEventListener('orientationchange', function () { setTimeout(fitPanels, 250); });
+    try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitPanels); } catch (e2) {}
+  }
+
   function suggestedDifficulty() {
     try {
       var s = JSON.parse(lsGet('horridors:save:v1') || 'null');
@@ -106,6 +169,10 @@
       var run = new Function('THREE', 'PACK', 'HOST', data.code);
       window.__c2level = run(THREE, data, host);
       running = true;
+      // the level picker goes on now, and again if the level ever redraws its menus
+      addLevelPickers(normalise(code));
+      try { new MutationObserver(function () { addLevelPickers(normalise(code)); }).observe(host.ui, { childList: true }); } catch (e2) {}
+      watchPanels();
       lsSet(CODE_KEY, normalise(code));
       lsSet(LEVEL_KEY, String(level));
       gate.classList.add('hidden');

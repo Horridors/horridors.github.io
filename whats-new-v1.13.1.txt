@@ -1,0 +1,4 @@
+Fixed in Chapter 2: every level's menu now has a row of level buttons, 1 to 8, so you can pick any level from any level. Before, some levels only showed a few of the others.
+Fixed in Chapter 2: the same row of level buttons is on the screen you see when you finish a level.
+Fixed in Chapter 2: on small phones the menus now shrink to fit the screen, so the Start button and the level buttons are never cut off the bottom.
+Chapter 2 is still opened with the secret code.
