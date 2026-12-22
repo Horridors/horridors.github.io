@@ -6,8 +6,13 @@
 // Tiers:
 //   easy    (7+)   speed x0.70  aggro x0.70  oneHit=false  soft
 //   medium  (10+)  speed x1.00  aggro x1.00  oneHit=false  baseline
-//   hard    (teen) speed x1.25  aggro x1.25  oneHit=false  fast
-//   extreme        speed x1.60  aggro x1.60  oneHit=true   brutal
+//   hard    (teen) speed x1.40  aggro x1.50  oneHit=false  fast   (+1 extra shot per volley)
+//   extreme        speed x1.70  aggro x1.75  oneHit=true   brutal (+2 extra shots per volley, where the level uses them)
+//
+// v1.14.0: Hard and Extreme were made harder (testers found Hard too easy). Easy and Medium are unchanged.
+// extraShots is how many more zaps, punches and thorns the Horridors throw each time on Levels 6, 7 and 8.
+// Tested with a robot player: Level 6 Extreme throws the same two zaps as Hard (three could not be won), and Level 7
+// Extreme keeps its v1.13 numbers (see l7Tune in level7.js). All of these numbers are for Chester and Dad to rule on.
 //
 // Usage from level code:
 //   const d = window.__difficulty.get();
@@ -17,10 +22,10 @@
 (function () {
   'use strict';
   const TIERS = {
-    easy:    { id: 'easy',    name: 'Easy',    age: '7+',     speedMul: 0.70, aggroMul: 0.70, oneHit: false },
-    medium:  { id: 'medium',  name: 'Medium',  age: '10+',    speedMul: 1.00, aggroMul: 1.00, oneHit: false },
-    hard:    { id: 'hard',    name: 'Hard',    age: 'teen',   speedMul: 1.25, aggroMul: 1.25, oneHit: false },
-    extreme: { id: 'extreme', name: 'Extreme', age: 'expert', speedMul: 1.60, aggroMul: 1.60, oneHit: true  },
+    easy:    { id: 'easy',    name: 'Easy',    age: '7+',     speedMul: 0.70, aggroMul: 0.70, oneHit: false, extraShots: 0 },
+    medium:  { id: 'medium',  name: 'Medium',  age: '10+',    speedMul: 1.00, aggroMul: 1.00, oneHit: false, extraShots: 0 },
+    hard:    { id: 'hard',    name: 'Hard',    age: 'teen',   speedMul: 1.40, aggroMul: 1.50, oneHit: false, extraShots: 1 },
+    extreme: { id: 'extreme', name: 'Extreme', age: 'expert', speedMul: 1.70, aggroMul: 1.75, oneHit: true,  extraShots: 2 },
   };
   let current = 'easy';
   const listeners = [];

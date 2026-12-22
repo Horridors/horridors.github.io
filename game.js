@@ -1092,7 +1092,8 @@ function startChase() {
   monster.active = true;
   monster.x = gentle ? CORR_LEFT + 12 : 400; monster.y = 990; // far behind player initially
   monster.kind = 'grin';
-  monster.speed = MONSTER_BASE_SPEED * _diff().speedMul;
+  // v1.14.0: Hard is quicker than before (x1.40). Extreme stays at x1.60 here, as in v1.13: no robot plays Level 1 right through, so a quicker Extreme chase is unproven.
+  monster.speed = MONSTER_BASE_SPEED * Math.min(1.6, _diff().speedMul);
   document.getElementById('chase-bar').classList.remove('hidden');
   sfx('alarm');
   setTimeout(()=>sfx('scream'), 400);
@@ -1183,7 +1184,7 @@ function tickHollow(dt) {
     if (!hollow.active && libraryEnterT > actDelay) {
       hollow.active = true;
       hollow.x = LR.left + 60; hollow.y = LR.top + 60;
-      hollow.speed = HOLLOW_BASE_SPEED * _diff().speedMul;
+      hollow.speed = HOLLOW_BASE_SPEED * Math.min(1.6, _diff().speedMul);
       sfx('whisper');
       speak('Something is in here with you.', 3000);
     }

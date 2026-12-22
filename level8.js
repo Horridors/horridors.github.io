@@ -649,6 +649,9 @@
     // First person on Easy: Chester cannot see who is behind him, so the Horridors and their shots are a little slower.
     if (fpOn() && window.HorridorsFP.tier() === 'easy') _dL8 = { speedMul: _dL8.speedMul * FP_EASY_SLOW, aggroMul: _dL8.aggroMul };
     const sp = def.speed * _dL8.speedMul;
+    // v1.14.0: on Hard and Extreme the Horridors throw more each time and throw again sooner. Easy and Medium are as before.
+    const _more = _dL8.extraShots || 0;
+    const _quick = _dL8.aggroMul > 1 ? _dL8.aggroMul : 1;
     const moveX = nx * sp * dt + e.vx * dt;
     const moveY = ny * sp * dt + e.vy * dt;
     moveWithCollision(e, moveX, moveY);
@@ -672,27 +675,32 @@
         // Socky: triple-zap spread (±18°)
         const bx = tgtX - cx, by = tgtY - cy; const bd2 = Math.hypot(bx, by) || 1;
         const nxs = bx / bd2, nys = by / bd2;
-        for (const ang of [0, 0.31, -0.31]) {
+        for (const ang of [[0, 0.31, -0.31], [0, 0.26, -0.26, 0.52, -0.52], [0, 0.22, -0.22, 0.44, -0.44, 0.66, -0.66]][Math.min(2, _more)]) {
           const cs = Math.cos(ang), sn = Math.sin(ang);
           projectiles.push({ x: cx, y: cy, vx: (nxs*cs - nys*sn) * 300 * _dL8.speedMul, vy: (nxs*sn + nys*cs) * 300 * _dL8.speedMul, life: 1.2, r: 8, team: 'enemy', damage: 1 });
         }
         sfx('zap');
-        e.cd = 1.6 + Math.random() * 0.6;
+        e.cd = (1.6 + Math.random() * 0.6) / _quick;
       } else if (bd < 300 && e.kind === 'expre') {
         // Ex Preshon: heavy slow shadow orb (bigger radius, slower, more damage)
         const bx = tgtX - cx, by = tgtY - cy; const bd2 = Math.hypot(bx, by) || 1;
         projectiles.push({ x: cx, y: cy, vx: bx/bd2 * 180 * _dL8.speedMul, vy: by/bd2 * 180 * _dL8.speedMul, life: 2.0, r: 14, team: 'enemy', damage: 2 });
+        // (Hard: one more orb to one side. Extreme: one more on each side.)
+        for (let k = 0; k < _more; k++) {
+          const a2 = Math.atan2(by, bx) + (k === 0 ? 0.34 : -0.34);
+          projectiles.push({ x: cx, y: cy, vx: Math.cos(a2) * 180 * _dL8.speedMul, vy: Math.sin(a2) * 180 * _dL8.speedMul, life: 2.0, r: 14, team: 'enemy', damage: 2 });
+        }
         sfx('zap');
-        e.cd = 2.2 + Math.random() * 0.8;
+        e.cd = (2.2 + Math.random() * 0.8) / _quick;
       } else if (bd < 340 && e.kind === 'exlena') {
         // Exlena: volley of 5 thorns in an arc
         const baseAng = Math.atan2(tgtY - cy, tgtX - cx);
-        for (let i = -2; i <= 2; i++) {
+        for (let i = -2 - _more; i <= 2 + _more; i++) {
           const a = baseAng + i * 0.22;
           projectiles.push({ x: cx, y: cy, vx: Math.cos(a) * 280 * _dL8.speedMul, vy: Math.sin(a) * 280 * _dL8.speedMul, life: 1.3, r: 7, team: 'enemy', damage: 1 });
         }
         sfx('zap');
-        e.cd = 2.4 + Math.random() * 0.8;
+        e.cd = (2.4 + Math.random() * 0.8) / _quick;
         // Exlena phase 2 — at <=50% HP, spawn one Drip minion (once)
         if (!exlenaMinionsSpawned && e.hp <= e.maxHp * 0.5) {
           exlenaMinionsSpawned = true;
@@ -704,8 +712,13 @@
         // Drip: fast dart
         const bx = tgtX - cx, by = tgtY - cy; const bd2 = Math.hypot(bx, by) || 1;
         projectiles.push({ x: cx, y: cy, vx: bx/bd2 * 340 * _dL8.speedMul, vy: by/bd2 * 340 * _dL8.speedMul, life: 0.9, r: 5, team: 'enemy', damage: 1 });
+        // (Hard: a second dart beside the first. Extreme: a third.)
+        for (let k = 0; k < _more; k++) {
+          const a2 = Math.atan2(by, bx) + (k === 0 ? 0.16 : -0.16);
+          projectiles.push({ x: cx, y: cy, vx: Math.cos(a2) * 340 * _dL8.speedMul, vy: Math.sin(a2) * 340 * _dL8.speedMul, life: 0.9, r: 5, team: 'enemy', damage: 1 });
+        }
         sfx('zap');
-        e.cd = 1.2 + Math.random() * 0.5;
+        e.cd = (1.2 + Math.random() * 0.5) / _quick;
       } else {
         e.cd = 0.5;
       }

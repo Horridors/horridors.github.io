@@ -368,6 +368,14 @@
   }
   function homePylons() { PYLONS.forEach((p, k) => { p.x = PYLON_HOME[k].x; p.y = PYLON_HOME[k].y; }); }
 
+  // v1.14.0: the numbers this fight uses. Extreme stays exactly as it was in v1.13 (speed 1.6, rate 1.6, three punches):
+  // every harder Extreme that was tried (five or seven punches, quicker punches) could not be won by the test robot.
+  function l7Tune() {
+    const d = (window.__difficulty && window.__difficulty.get()) || { speedMul: 1, aggroMul: 1, extraShots: 0 };
+    if (d.id === 'extreme') return { speedMul: 1.6, aggroMul: 1.6, extraShots: 0 };
+    return d;
+  }
+
   function bossPunch() {
     const sx = state.boss.x + state.boss.w/2, sy = state.boss.y + state.boss.h/2;
     const tx = player.x + player.w/2, ty = player.y + player.h/2;
@@ -375,11 +383,14 @@
     const d = Math.hypot(dx, dy) || 1;
     // Faster base zap, and throw a spread (3 projectiles: straight + ±15° angles)
     const baseVx = dx / d, baseVy = dy / d;
-    const _dL7 = (window.__difficulty && window.__difficulty.get()) || { speedMul: 1 };
+    const _dL7 = l7Tune();
     // First person on Easy: Chester cannot see a punch coming from behind, so they fly a little slower.
     const SPEED = 240 * _dL7.speedMul * ((fpOn() && window.HorridorsFP.tier() === 'easy') ? FP_EASY_SLOW : 1);
     // (and on Easy in first person he throws one punch at a time, not three, so one step to the side always gets clear)
-    const angles = (fpOn() && window.HorridorsFP.tier() === 'easy') ? [0] : [0, 0.26, -0.26]; // center + ~15° spread
+    // v1.14.0: Hard throws five punches in a fan when you play from above. Easy, Medium and Extreme throw three, as before.
+    // In first person Hard also keeps three (they are still faster and come more often): the test robot could not win with five.
+    const _fan = [[0, 0.26, -0.26], [0, 0.24, -0.24, 0.48, -0.48]][fpOn() ? 0 : Math.min(1, _dL7.extraShots || 0)];
+    const angles = (fpOn() && window.HorridorsFP.tier() === 'easy') ? [0] : _fan; // center + ~15° spread
     for (const a of angles) {
       const cs = Math.cos(a), sn = Math.sin(a);
       const vx = (baseVx * cs - baseVy * sn) * SPEED;
@@ -402,7 +413,7 @@
     // Boss movement — slow patrol L/R, if not defeated
     state.boss.bob = Math.sin(performance.now() / 500) * 5;
     if (state.boss.state === 'ready') {
-      const _dL7m = (window.__difficulty && window.__difficulty.get()) || { speedMul: 1, aggroMul: 1 };
+      const _dL7m = l7Tune();
       state.boss.x += state.boss.vx * 70 * _dL7m.speedMul * dt;
       if (state.boss.x < state.boss.patrolMin) { state.boss.x = state.boss.patrolMin; state.boss.vx = 1; }
       if (state.boss.x > state.boss.patrolMax) { state.boss.x = state.boss.patrolMax; state.boss.vx = -1; }

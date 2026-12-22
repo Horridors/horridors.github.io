@@ -7,7 +7,7 @@
   var SAVE_KEY = 'horridors:ch2:v1';
   var LEVEL_KEY = 'horridors:ch2:level';
   var LEVELS = 8;                              // how many levels there are so far
-  var PACK_V = { 1: '14', 2: '2', 3: '2', 4: '2', 5: '2', 6: '2', 7: '2', 8: '1' };            // bump a number when that level's locked file changes
+  var PACK_V = { 1: '15', 2: '2', 3: '3', 4: '3', 5: '2', 6: '3', 7: '3', 8: '2' };            // bump a number when that level's locked file changes
   var HANDOFF = 'horridors-c2:';               // only used if the browser will not let us remember things
   var gate = document.getElementById('c2-gate');
   var form = document.getElementById('c2-gate-form');

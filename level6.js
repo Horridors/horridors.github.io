@@ -354,6 +354,15 @@
     // First person on Easy: Chester cannot see a zap coming from behind, so they fly a little slower.
     const spd = 210 * _dL6.speedMul * ((fpOn() && window.HorridorsFP.tier() === 'easy') ? FP_EASY_SLOW : 1);
     zaps.push({ x: sx, y: sy, vx: dx/d * spd, vy: dy/d * spd, life: 4, r: 10 });
+    // v1.14.0: on Hard and Extreme he throws a second zap, aimed at where Chester is running to.
+    // (A third, wide zap on Extreme was tried and the test robot could never finish, so Extreme gets the same two, only faster.)
+    const extra = _dL6.extraShots || 0;
+    if (extra >= 1) {
+      const fly = d / spd;
+      const lx = player.x + player.w/2 + (state.pvx || 0) * fly * 0.9, ly = player.y + player.h/2 + (state.pvy || 0) * fly * 0.9;
+      const ldx = lx - sx, ldy = ly - sy, ld = Math.hypot(ldx, ldy) || 1;
+      zaps.push({ x: sx, y: sy, vx: ldx/ld * spd, vy: ldy/ld * spd, life: 4, r: 10 });
+    }
     sfx('zap');
   }
 
@@ -445,7 +454,7 @@
       // Faster as more plugs pulled (he's angrier) — min 0.8s, scaled by aggression
       const _dAgg = (window.__difficulty && window.__difficulty.get()) || { aggroMul: 1 };
       const baseCd = Math.max(0.75, 2.1 - state.pluggedCount * 0.35);
-      state.socky.zapCd = baseCd / Math.max(0.5, _dAgg.aggroMul);
+      state.socky.zapCd = Math.max(0.5, baseCd / Math.max(0.5, _dAgg.aggroMul));    // never quicker than two volleys a second
     }
 
     // Input — move
@@ -469,7 +478,10 @@
       player.fpa = undefined; player.pitch = 0; player.fpMove = false;
     }
     const SPEED = player.carrying ? 150 : 200;
+    const _px0 = player.x, _py0 = player.y;
     moveWithCollision(player, dx * SPEED * dt, dy * SPEED * dt);
+    // how fast Chester is really moving (Socky aims ahead of him on Hard and Extreme)
+    if (dt > 0) { state.pvx = (player.x - _px0) / dt; state.pvy = (player.y - _py0) / dt; }
 
     // Thistle follows player
     thistle.trail.push({ x: player.x, y: player.y });

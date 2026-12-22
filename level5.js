@@ -229,8 +229,16 @@
   }
 
   // ---------- Puzzle logic ----------
+  // How much harder the pattern is on this setting: 0 on Easy and Medium, 1 on Hard, 2 on Extreme.
+  function l5Extra() {
+    const d = (window.__difficulty && window.__difficulty.get && window.__difficulty.get()) || {};
+    return d.extraShots || 0;
+  }
+  // Thistle signals quicker on Hard and Extreme (1 = the usual speed).
+  function l5Quick() { return [1, 0.75, 0.6][Math.min(2, l5Extra())]; }
   function rollPattern() {
-    const len = state.patternLen[state.stage] || 4;
+    // v1.14.0: Hard has one more signal in every pattern and Extreme has two more. Easy and Medium are as before.
+    const len = (state.patternLen[state.stage] || 4) + l5Extra();
     state.pattern = [];
     for (let i = 0; i < len; i++) state.pattern.push(Math.floor(Math.random() * 3));
     state.playerSeq = [];
@@ -256,13 +264,13 @@
         return;
       }
       state.showPhase = 'on';
-      state.showT = 0.9; // on duration (was 0.7)
+      state.showT = 0.9 * l5Quick(); // on duration (was 0.7)
       const id = state.pattern[state.showIdx];
       sfx(['showA','showB','showC'][id]);
     } else if (state.showPhase === 'on') {
       state.showIdx++;
       state.showPhase = 'off';
-      state.showT = 0.55; // gap between flashes (was 0.28)
+      state.showT = 0.55 * l5Quick(); // gap between flashes (was 0.28)
     }
   }
   function pressSwitch(id) {

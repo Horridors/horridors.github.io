@@ -1,0 +1,11 @@
+Hard is harder. Testers said Hard was too easy, so Hard and Extreme have been turned up. Easy and Medium are exactly as they were.
+Chapter 1, Hard: the Horridors move and attack faster in every level.
+Chapter 1, Hard: Level 5 patterns are one step longer and flash faster (two steps longer on Extreme).
+Chapter 1, Hard: in Level 6 Socky Shok throws a second zap, aimed at where you are running to.
+Chapter 1, Hard: in Level 7 Blacky Pants throws five punches at a time instead of three when you play from above. In first person he keeps three, but faster.
+Chapter 1, Hard: in Level 8 the Horridors throw more each time and throw again sooner (even more on Extreme).
+Chapter 2, Hard and Extreme: Blacky Pants now stops, roars and charges at you in Level 1.
+Chapter 2, Hard and Extreme: Levels 3 and 4 are faster with less room between things.
+Chapter 2, Hard and Extreme: the monsters in Levels 6 and 7 charge more often, and in Level 7 can charge twice in a row.
+Chapter 2, Hard and Extreme: in Level 8 he charges at you for a moment each time he teleports in.
+Chapter 2 is still opened with the secret code.
