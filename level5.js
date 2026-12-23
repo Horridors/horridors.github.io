@@ -839,7 +839,7 @@
       if (window.HorridorsWallet) window.HorridorsWallet.addCoins(3);
       // speak via state helper if available
       if (state && typeof state === 'object') {
-        state.speakerLine = '🌱 EARTH crystal! Your Grabpack feels rooted now.';
+        state.speakerLine = '🌱 EARTH crystal! Your Elemental Hand feels rooted now.';
         state.speakerT = 3.0;        // seconds
       }
       return;

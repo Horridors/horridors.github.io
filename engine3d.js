@@ -821,7 +821,7 @@ const state = {
     { id: 'tank',     label: 'Examine the aquarium tank', done: false },
     { id: 'squidley', label: 'Free Squidley (Inky Bin)',  done: false },
     { id: 'locker',   label: 'Search the Pipe Room tool locker', done: false },
-    { id: 'grabpack', label: 'Pick up the Grabpack',      done: false },
+    { id: 'grabpack', label: 'Pick up the Elemental Hand',      done: false },
     { id: 'socky',    label: 'Meet Socky Shok',           done: false },
     { id: 'thunder',  label: 'Receive the thunder crystal', done: false },
     { id: 'zap',      label: 'Zap the control panel with ⚡', done: false },
@@ -916,10 +916,10 @@ function searchLocker() {
     markTask('locker');
     markTask('grabpack');
     chester.userData.setGrabpack(true);
-    toolReadout.textContent = '🧤 Grabpack';
+    toolReadout.textContent = '🧤 Elemental Hand';
     elemBar.style.display = 'flex';
-    toast('You picked up the GRABPACK! Five element slots. All locked.');
-    speak('Note', 'The Grabpack — it has a hand named ELEMENTAL HAND. Fire, thunder, earth, water, air. Flashlight turns into it.');
+    toast('You picked up the ELEMENTAL HAND! Five element slots. All locked.');
+    speak('Note', 'The ELEMENTAL HAND. A backpack with a stretchy glove arm. Fire, thunder, earth, water, air. Flashlight turns into it.');
     setObjective('Find an element crystal. Talk to Socky in the Control Room.');
   } else {
     toast('The locker is empty now.');
@@ -939,7 +939,7 @@ function inspectPanel() {
     coinReadout.textContent = String(state.coins);
     markTask('zap');
     toast('⚡ ZAP! The panel cracks open. +5 coins!');
-    speak('Chester', 'Whoa! The grabpack thundered the panel right open.');
+    speak('Chester', 'Whoa! The Elemental Hand thundered the panel right open.');
     setObjective('Great job! Collect any remaining coins.');
   } else if (state.hasGrabpack) {
     toast('The panel is shielded. Try a different element?');
@@ -968,8 +968,8 @@ function interactSocky() {
     state.metSocky = true;
     markTask('socky');
     toast('SOCKY SHOK: a friendly teal guy with a lightning bolt on his head.');
-    speak('Socky Shok', 'Bzzzt! Hi there. Got a grabpack yet?');
-    setObjective(state.hasGrabpack ? 'Talk to Socky again about the element.' : 'Get the Grabpack from the Pipe Room first.');
+    speak('Socky Shok', 'Bzzzt! Hi there. Got an Elemental Hand yet?');
+    setObjective(state.hasGrabpack ? 'Talk to Socky again about the element.' : 'Get the Elemental Hand from the Pipe Room first.');
     return;
   }
   if (!state.gotThunder && state.hasGrabpack) {
@@ -1229,7 +1229,7 @@ document.querySelectorAll('.level-btn').forEach((btn) => {
     if (lvl === 2) {
       state.scene = 'play';
       titleScreen.classList.add('hidden');
-      speak('Chester', 'Back in the flooded hub. Remember: find the Grabpack and say hi to Socky.');
+      speak('Chester', 'Back in the flooded hub. Remember: find the Elemental Hand and say hi to Socky.');
       setObjective('Wade into the hub and look around.');
     } else {
       // Stub

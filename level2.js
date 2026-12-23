@@ -359,7 +359,7 @@
         sfx('good');
         if (window.HorridorsWallet) window.HorridorsWallet.unlockElement('water');
         state.elements.water = true;
-        speak('💧 WATER crystal! Your Grabpack drinks it right up.', 3800);
+        speak('💧 WATER crystal! Your Elemental Hand drinks it right up.', 3800);
         if (window.HorridorsStory) window.HorridorsStory.addCoins(3);
         state.coins += 3;
       }
@@ -508,8 +508,8 @@
         spawnWaterCrystal();
         state.flashlightOn = true;
         state.pickupFlash = 1.4; // bright flash that fades
-        addNote('🧤 THE GRABPACK', 'You found the <b>GRABPACK</b>!<br/><br/>It\'s a chunky backpack with a <b>stretchy glove arm</b> called the <b>ELEMENTAL HAND</b>. Your flashlight just clicked right into its palm.<br/><br/>Five empty crystal sockets on the wrist hum faintly:<br/>🔥 <b>Fire</b> • ⚡ <b>Thunder</b> • 🪨 <b>Earth</b> • 💧 <b>Water</b> • 💨 <b>Air</b><br/><br/>New friends in these walls know how to unlock them.<br/><br/><b style="color:#ffd866">HOW TO USE:</b><br/>• Press <b>1–5</b> to pick an element<br/>• Press <b>E</b> to shoot or use it<br/>• Find crystals to unlock each slot');
-        speak('🧤 THE GRABPACK! Press 1–5 to pick an element, then E to use it.', 6000);
+        addNote('🧤 THE ELEMENTAL HAND', 'You found the <b>ELEMENTAL HAND</b>!<br/><br/>It\'s a chunky backpack with a <b>stretchy glove arm</b>. Your flashlight just clicked right into its palm.<br/><br/>Five empty crystal sockets on the wrist hum faintly:<br/>🔥 <b>Fire</b> • ⚡ <b>Thunder</b> • 🪨 <b>Earth</b> • 💧 <b>Water</b> • 💨 <b>Air</b><br/><br/>New friends in these walls know how to unlock them.<br/><br/><b style="color:#ffd866">HOW TO USE:</b><br/>• Press <b>1–5</b> to pick an element<br/>• Press <b>E</b> to shoot or use it<br/>• Find crystals to unlock each slot');
+        speak('🧤 THE ELEMENTAL HAND! Press 1–5 to pick an element, then E to use it.', 6000);
         sfx('good');
         setTimeout(() => sfx('jingle'), 300);
         // Nudge the player toward the Water crystal in the Aquarium.
@@ -580,7 +580,7 @@
   function talkToSocky() {
     if (!state.socky.met) {
       state.socky.met = true;
-      addNote('Socky Shok', 'I met a little green guy in the Control Room. He\'s called <b>Socky Shok</b>. He barely says anything, but he gave me a buzzing <b>THUNDER</b> crystal for my Grabpack. He seems nice. Smells like a battery.');
+      addNote('Socky Shok', 'I met a little green guy in the Control Room. He\'s called <b>Socky Shok</b>. He barely says anything, but he gave me a buzzing <b>THUNDER</b> crystal for my Elemental Hand. He seems nice. Smells like a battery.');
       speak('“Hi. I\'m Socky Shok. You like thunder? Here.”', 4200);
       sfx('squid');
       return;
@@ -588,7 +588,7 @@
     if (!state.socky.given) {
       // Gift the thunder crystal if the player has the Grabpack
       if (!state.hasGrabpack) {
-        speak('“You got a Grabpack? I\'ve got a zappy crystal for it.”', 3400);
+        speak('“You got an Elemental Hand? I\'ve got a zappy crystal for it.”', 3400);
         return;
       }
       state.elements.thunder = true;
@@ -596,7 +596,7 @@
       state.socky.given = true;
       state.selectedElem = 'thunder';
       state.zapFlash = 0.6;
-      speak('⚡ THUNDER crystal slotted into your Grabpack! Press 2 to aim it, E to zap.', 5200);
+      speak('⚡ THUNDER crystal slotted into your Elemental Hand! Press 2 to aim it, E to zap.', 5200);
       sfx('good');
       if (window.refreshChecklist) window.refreshChecklist();
       return;
@@ -1246,9 +1246,9 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(80, 40, 0, ' + Math.min(1, state.pickupFlash - 0.3) + ')';
-      ctx.fillText('🧤 GRABPACK ACQUIRED!', VIEW_W/2 + 2, VIEW_H/2 + 2);
+      ctx.fillText('🧤 ELEMENTAL HAND FOUND!', VIEW_W/2 + 2, VIEW_H/2 + 2);
       ctx.fillStyle = 'rgba(255, 248, 220, ' + Math.min(1, state.pickupFlash - 0.3) + ')';
-      ctx.fillText('🧤 GRABPACK ACQUIRED!', VIEW_W/2, VIEW_H/2);
+      ctx.fillText('🧤 ELEMENTAL HAND FOUND!', VIEW_W/2, VIEW_H/2);
       ctx.font = '600 18px system-ui, sans-serif';
       ctx.fillStyle = 'rgba(255, 248, 220, ' + Math.min(1, state.pickupFlash - 0.3) + ')';
       ctx.fillText('Press 1–5 to pick an element • E to use', VIEW_W/2, VIEW_H/2 + 40);
@@ -1514,7 +1514,7 @@
     });
     // Bonus: Grabpack (optional but useful)
     steps.push({
-      text: s.hasGrabpack ? 'Grabpack: equipped' : 'Grabpack: search the tool locker',
+      text: s.hasGrabpack ? 'Elemental Hand: equipped' : 'Elemental Hand: search the tool locker',
       done: !!s.hasGrabpack,
       active: !s.hasGrabpack,
     });
@@ -2394,7 +2394,7 @@
       // Remind about the Grabpack a few seconds in
       setTimeout(() => {
         if (!state.hasGrabpack && running) {
-          speak('🧤 Tip: search the tool locker in the Pipe Room — a GRABPACK is hidden inside.', 5500);
+          speak('🧤 Tip: search the tool locker in the Pipe Room. The ELEMENTAL HAND is hidden inside.', 5500);
         }
       }, 5500);
       registerL2Tasks();
@@ -2420,7 +2420,7 @@
       { id: 'valves',   label: 'Gather all three valves' },
       { id: 'cipher',   label: 'Solve the pipe cipher' },
       { id: 'pumps',    label: 'Set the pump gauges right' },
-      { id: 'grabpack', label: 'Find the Grabpack' },
+      { id: 'grabpack', label: 'Find the Elemental Hand' },
       { id: 'socky',    label: 'Meet Socky Shok' },
       { id: 'thunder',  label: 'Get the Thunder crystal' },
       { id: 'escape',   label: 'Escape up the stairs' },

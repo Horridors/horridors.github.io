@@ -89,7 +89,7 @@
       { title: 'Three rounds',
         text: 'Round 1: Drip and Socky Shok.\nRound 2: Ex Preshon.\nRound 3: Exlena, the final boss. When she gets weak she calls more Drips.\nIf you get knocked down, only that round starts again.' },
       { title: 'Controls',
-        text: 'Arrows / WASD to move. A / E to punch. B / Space to fire a Grabpack element (stronger, auto-aims at nearest Horridor). Keyboard: 1=Fire, 2=Thunder, 3=Earth, 4=Water. Get close to the cage and press A / E to bash it open. X / Esc returns to level select.' },
+        text: 'Arrows / WASD to move. A / E to punch. B / Space to fire an element from the Elemental Hand (stronger, auto-aims at nearest Horridor). Keyboard: 1=Fire, 2=Thunder, 3=Earth, 4=Water. Get close to the cage and press A / E to bash it open. X / Esc returns to level select.' },
     ],
   };
 

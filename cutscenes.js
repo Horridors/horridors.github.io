@@ -91,7 +91,7 @@
       { bg: 'boiler', kb: 'left', fx: ['steam'], chars: [{ c: 'blacky', x: 70, b: 2, h: 76, anim: 'sway' }, { c: 'thistle', x: 30, b: 2, h: 46, anim: 'shake' }],
         who: 'thistle', text: 'He\u2019s been watching us the whole time, Chester!' },
       { bg: 'boiler', kb: 'out', fx: ['elements'], chars: [{ c: 'chester', x: 14, b: 2, h: 56, anim: 'bob' }],
-        text: 'The four glowing pylons give your Grabpack powers: Fire, Thunder, Earth and Water.' },
+        text: 'The four glowing pylons give your Elemental Hand powers: Fire, Thunder, Earth and Water.' },
       { bg: 'boiler', kb: 'in', fx: ['elements', 'moss'], chars: [{ c: 'blacky', x: 84, b: 2, h: 60, anim: 'sway' }],
         text: 'Use them in order: Fire, then Thunder, then Earth, then Water. Every hit makes him a bit more mossy.' },
       { bg: 'boiler', kb: 'out', chars: [{ c: 'chester', x: 34, b: 2, h: 62, anim: 'bob' }, { c: 'thistle', x: 50, b: 2, h: 42, anim: 'bob' }],

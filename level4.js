@@ -492,7 +492,7 @@
         sfx('pickup');
         if (window.HorridorsWallet && it.element) window.HorridorsWallet.unlockElement(it.element);
         if (window.HorridorsWallet) window.HorridorsWallet.addCoins(3);
-        speak('🔥 FIRE crystal! Your Grabpack hums warm.', 3600);
+        speak('🔥 FIRE crystal! Your Elemental Hand hums warm.', 3600);
       }
     }
 

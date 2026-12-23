@@ -50,7 +50,7 @@
       { title: 'He was pretending',
         text: '"Hehe. You actually trusted me? The socks were a JOKE, kid. Mum stays right where she is."' },
       { title: 'Plan',
-        text: 'Three big plug-sockets keep him powered. Yank all three — Chester with the Grabpack, Thistle covering us — then pull the final plug to unplug him.' },
+        text: 'Three big plug-sockets keep him powered. Yank all three — Chester with the Elemental Hand, Thistle covering us — then pull the final plug to unplug him.' },
       { title: 'Watch the zaps',
         text: 'He throws slow blue zaps. Keep moving. 3 hits and you\'re toast. The plugs are heavy — grab one, sprint back to the socket.' },
     ],
