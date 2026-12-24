@@ -50,14 +50,14 @@
     socky:    { w: 80,  h: 96,  hp: 12, speed: 40, attack: 22, color: '#46b9d3', name: 'Socky Shok' },
     expre:    { w: 76,  h: 100, hp: 10, speed: 50, attack: 28, color: '#b07ed9', name: 'Ex Preshon' },
     exlena:   { w: 72,  h: 92,  hp: 15, speed: 52, attack: 26, color: '#e28bb6', name: 'Exlena (Final Boss)' },
-    drip:     { w: 60,  h: 80,  hp: 8,  speed: 32, attack: 18, color: '#6fbfff', name: 'Drip' },
+    drip:     { w: 60,  h: 80,  hp: 8,  speed: 32, attack: 18, color: '#6fbfff', name: 'Drip Drip' },
   };
   // Defeat lines per kind
   const DEFEAT_LINES = {
     socky:  'Socky Shok falls — the betrayer is down.',
     expre:  'Ex Preshon collapses in a puff of sadness.',
     exlena: 'Exlena roars one last time — the final boss is down.',
-    drip:   'A Drip scout pops with a splash.',
+    drip:   'A Drip Drip scout pops with a splash.',
   };
   // Track whether Exlena has spawned her minion (phase 2 at 50% HP)
   let exlenaMinionsSpawned = false;
@@ -87,7 +87,7 @@
     active: false, page: 0,
     pages: [
       { title: 'Three rounds',
-        text: 'Round 1: Drip and Socky Shok.\nRound 2: Ex Preshon.\nRound 3: Exlena, the final boss. When she gets weak she calls more Drips.\nIf you get knocked down, only that round starts again.' },
+        text: 'Round 1: Drip Drip and Socky Shok.\nRound 2: Ex Preshon.\nRound 3: Exlena, the final boss. When she gets weak she calls more Drip Drips.\nIf you get knocked down, only that round starts again.' },
       { title: 'Controls',
         text: 'Arrows / WASD to move. A / E to punch. B / Space to fire an element from the Elemental Hand (stronger, auto-aims at nearest Horridor). Keyboard: 1=Fire, 2=Thunder, 3=Earth, 4=Water. Get close to the cage and press A / E to bash it open. X / Esc returns to level select.' },
     ],
@@ -583,7 +583,7 @@
   // overwhelmed. Each entry: {kind, x, y}. They spawn on a timer AND whenever the
   // arena has fewer than MAX_ACTIVE alive enemies.
   // v1.5.0: the final fight comes in three rounds, with a picture-book scene between them.
-  // Round 1: Drip and Socky Shok. Round 2: Ex Preshon (with a Drip). Round 3: Exlena.
+  // Round 1: Drip Drip and Socky Shok. Round 2: Ex Preshon (with a Drip). Round 3: Exlena.
   const ROUNDS = [
     [ { kind: 'drip',   x: WORLD_W/2 - 520, y: ARENA.y1 + 480 },
       { kind: 'socky',  x: WORLD_W/2 + 480, y: ARENA.y1 + 200 } ],
@@ -704,7 +704,7 @@
         // Exlena phase 2 — at <=50% HP, spawn one Drip minion (once)
         if (!exlenaMinionsSpawned && e.hp <= e.maxHp * 0.5) {
           exlenaMinionsSpawned = true;
-          speak('Exlena: "Drippppp — to me!"', 2200);
+          speak('Exlena: "Drip Drip — to me!"', 2200);
           enemies.push(makeEnemy('drip', e.x - 60, e.y + 10));
           enemies.push(makeEnemy('drip', e.x + 80, e.y + 10));
         }

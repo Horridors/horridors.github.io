@@ -1882,7 +1882,7 @@
       if (squidley.active) {
         if (!drip.fleeing) {
           drip.fleeing = true;
-          speak('Inky Bin flashes bright — Drip recoils, hissing.', 3000);
+          speak('Inky Bin flashes bright — Drip Drip recoils, hissing.', 3000);
           // Unlock the comic cutscene the FIRST time this happens
           unlockCollectible('comic1');
         }
@@ -1901,7 +1901,7 @@
           // Aggression shortens respawn cooldown (Extreme = ~5s, Easy = ~11s)
           const _d3 = (window.__difficulty && window.__difficulty.get()) || { aggroMul: 1 };
           drip.respawnCooldown = 8 / Math.max(0.5, _d3.aggroMul);
-          speak('Drip slinks back into the pipes.', 2600);
+          speak('Drip Drip slinks back into the pipes.', 2600);
         }
         // No damage while fleeing
       } else {
@@ -1989,8 +1989,8 @@
     if (state.scene === 'play' && drip.active) {
       const d = Math.hypot(drip.x - px, drip.y - py);
       threats.push({ x: drip.x, y: drip.y, color: drip.fleeing ? '#9fe8c0' : '#ff4a5a' });
-      if (drip.fleeing) { if (d < 420) warn = 'Inky Bin scared Drip away'; }
-      else if (d < 520) warn = 'Drip is ' + (d < 300 ? 'close, ' : '') + FPH.where(P, drip.x, drip.y) + (state.hasFlashlight && state.flashlightOn ? '. Shine your light at him' : '. Keep moving');
+      if (drip.fleeing) { if (d < 420) warn = 'Inky Bin scared Drip Drip away'; }
+      else if (d < 520) warn = 'Drip Drip is ' + (d < 300 ? 'close, ' : '') + FPH.where(P, drip.x, drip.y) + (state.hasFlashlight && state.flashlightOn ? '. Shine your light at him' : '. Keep moving');
     }
     FPH.hud({ bounds: FP_MAP.bounds, rects, doors: [], player: P, goal: state.scene === 'play' ? L2_3D.guide : null, threats, warn, time: FPH.time() });
   }
@@ -2231,7 +2231,7 @@
   window.__horridorsProgress = window.__horridorsProgress || { collectibles: {} };
   const COLLECTIBLES = {
     comic1: {
-      title: 'Inky Bin vs. Drip #1',
+      title: 'Inky Bin vs. Drip Drip #1',
       sub: '“Lights Out, Sort Of” — the first time Inky Bin saved you.',
       show: showComic1,
     },

@@ -35,7 +35,7 @@
       'Exlena — spiky pink fury',
       'Socky Shok — the betrayer',
       'Blacky Pants — mossy and asleep',
-      'Drip — droplet scouts',
+      'Drip Drip — droplet scouts',
     ]},
     { kind: 'block', title: 'Reference Drawings by', items: ['Chester Edmunds'] },
     { kind: 'block', title: 'Music & Sound', items: [

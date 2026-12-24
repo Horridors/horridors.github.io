@@ -14,7 +14,7 @@
 // =====================================================================
 (function () {
   const BASE = './cutscenes/';
-  const NAMES = { chester: 'Chester', mum: 'Mum', thistle: 'Thistle', grinpatch: 'Grinpatch', hollow: 'Hollow', drip: 'Drip', inkybin: 'Inky Bin', expreshon: 'Ex Preshon', exlena: 'Exlena', sockyshok: 'Socky Shok', blacky: 'Blacky Pants' };
+  const NAMES = { chester: 'Chester', mum: 'Mum', thistle: 'Thistle', grinpatch: 'Grinpatch', hollow: 'Hollow', drip: 'Drip Drip', inkybin: 'Inky Bin', expreshon: 'Ex Preshon', exlena: 'Exlena', sockyshok: 'Socky Shok', blacky: 'Blacky Pants' };
   const COLORS = { chester: '#e8403c', mum: '#e86aa0', thistle: '#f0b429', grinpatch: '#5aa36a', hollow: '#9fb4c8', drip: '#3fc2c0', inkybin: '#3e8a4a', expreshon: '#e5762a', exlena: '#e0388a', sockyshok: '#5ac83c', blacky: '#7a7a86' };
 
   // ---------------------------------------------------------------
@@ -49,7 +49,7 @@
       { bg: 'flooded', kb: 'right', chars: [{ c: 'chester', x: 20, b: 2, h: 58 }, { c: 'inkybin', x: 50, b: 40, h: 34, in: 'fade', anim: 'float' }],
         text: 'Someone is stuck in the big fish tank. A little green squid called Inky Bin.' },
       { bg: 'flooded', kb: 'out', fx: ['shake'], chars: [{ c: 'chester', x: 20, b: 2, h: 58 }, { c: 'drip', x: 78, b: 2, h: 54, in: 'right', anim: 'sway' }],
-        text: 'Watch out for Drip. Find the 3 valve handles, free Inky Bin and drain the water.' },
+        text: 'Watch out for Drip Drip. Find the 3 valve handles, free Inky Bin and drain the water.' },
     ],
     l3: [
       { bg: 'corridor', kb: 'in', chars: [{ c: 'chester', x: 42, b: 3, h: 64, in: 'left', anim: 'bob' }, { c: 'inkybin', x: 62, b: 6, h: 30, in: 'left', delay: 0.3, anim: 'float' }],
@@ -121,7 +121,7 @@
       { bg: 'pit', kb: 'out', chars: [{ c: 'chester', x: 26, b: 2, h: 66, anim: 'bob' }, { c: 'mum', x: 50, b: 23, h: 40, dim: true, cage: true }],
         who: 'chester', text: 'Not this time, Mum. We\u2019re getting you out.' },
       { bg: 'pit', kb: 'left', fx: ['dark', 'flicker'], chars: [{ c: 'drip', x: 14, b: 2, h: 44, in: 'left', anim: 'sway' }, { c: 'sockyshok', x: 36, b: 2, h: 52, in: 'up', delay: 0.2, anim: 'bob' }, { c: 'expreshon', x: 62, b: 2, h: 60, in: 'up', delay: 0.4, anim: 'sway' }, { c: 'exlena', x: 86, b: 2, h: 62, in: 'right', delay: 0.6, anim: 'sway' }],
-        text: 'But the Horridors are waiting: Drip, Socky Shok, Ex Preshon and Exlena.' },
+        text: 'But the Horridors are waiting: Drip Drip, Socky Shok, Ex Preshon and Exlena.' },
       { bg: 'pit', kb: 'out', chars: [{ c: 'chester', x: 34, b: 2, h: 60, anim: 'bob' }, { c: 'thistle', x: 50, b: 2, h: 40, anim: 'bob' }, { c: 'inkybin', x: 64, b: 3, h: 28, anim: 'float' }],
         text: 'This is the final match. Three rounds. Win them all, then bash the cage open. Thistle and Inky Bin will help.' },
     ],
@@ -135,7 +135,7 @@
       { bg: 'pit', kb: 'in', fx: ['dark', 'shake'], chars: [{ c: 'exlena', x: 58, b: 2, h: 82, in: 'up', anim: 'sway' }],
         who: 'exlena', text: 'You will NEVER take her home!' },
       { bg: 'pit', kb: 'out', chars: [{ c: 'chester', x: 22, b: 2, h: 60, anim: 'bob' }, { c: 'exlena', x: 74, b: 2, h: 66, anim: 'sway' }],
-        text: 'Round 3! Exlena, the meanest Horridor of all. When she gets weak, she calls her Drip scouts to help her.' },
+        text: 'Round 3! Exlena, the meanest Horridor of all. When she gets weak, she calls her Drip Drip scouts to help her.' },
     ],
     ending: [
       { bg: 'pit', kb: 'in', fx: ['warm', 'hearts'], chars: [{ c: 'mum', x: 46, b: 2, h: 76, in: 'fade' }, { c: 'chester', x: 58, b: 2, h: 56, in: 'right', anim: 'bob' }],
