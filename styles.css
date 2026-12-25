@@ -3899,6 +3899,8 @@ body.h3d-fp.fp-play.has-touch .touch-stick::after {
   pointer-events: none;
 }
 body.controls-hidden #fp-look { display: none !important; }
+/* first person on a touch screen: a finger dragged on the picture looks around, so the page must not scroll or zoom under it */
+body.h3d-fp.fp-play.has-touch #game-frame { touch-action: none; }
 /* keep the sound button clear of the LOOK stick (the picture is 16:10 and centred) */
 body.h3d-fp.fp-play.has-touch:not(.controls-hidden) #btn-mute {
   right: max(2%, calc(clamp(120px, 34vh, 150px) + 22px - (100vw - min(100vw, 160vh)) / 2));

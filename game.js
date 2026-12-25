@@ -1872,7 +1872,7 @@ function fpHud() {
 window.addEventListener('horridors:view', (e) => {
   if (!l1Running || state.scene !== 'play') return;
   const fpv = e.detail && e.detail.view === 'fp', touch = !!(window.HorridorsFP && window.HorridorsFP.touch());
-  if (fpv) speak(touch ? 'First person. Left stick walks. Right stick looks around.' : 'First person. W walks forward. Left and Right arrows turn. Drag the mouse to look.', 5200);
+  if (fpv) speak(touch ? 'First person. Left stick walks. To look around, use the right stick or drag the picture.' : 'First person. W walks forward. Left and Right arrows turn. Drag the mouse to look.', 5200);
   else speak('Back to the view from above.', 2600);
 });
 

@@ -1,0 +1,4 @@
+Looking around in first person is quicker on phones and tablets. The right LOOK stick now turns faster.
+New: a Look speed button (Slow, Normal, Fast). It is on the title page in Chapter 1 and in the Pause menu in Chapter 2. Slow is the old speed.
+New in Chapter 1: you can also drag a finger on the picture to look around, like in Chapter 2.
+Nothing else has changed. Your saved game, your coins and your crystals are all still there.

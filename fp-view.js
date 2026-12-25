@@ -5,7 +5,8 @@
 // The 3D engine (h3d.js) draws the picture. This file looks after the
 // things a player needs when seeing the level through Chester's eyes:
 //   * the switch between "from above" and "first person"
-//   * the LOOK stick on touch screens and mouse-drag looking on a computer
+//   * the LOOK stick on touch screens, dragging a finger on the picture, and mouse-drag looking on a computer
+//   * the Look speed setting (Slow, Normal, Fast), shared with Chapter 2
 //   * the little map, the "turn this way" arrows and the warning pill
 // Levels ask HorridorsFP.active(n) every frame; when it says no they
 // behave exactly as before.
@@ -23,17 +24,36 @@
   FP.wanted = () => !!(H() && H().view === 'fp');
 
   // ---------------- looking around ----------------
-  const look = { x: 0, y: 0, on: false, mdx: 0, mdy: 0, drag: false };
-  const LOOK_RATE = 2.6, DEAD = 0.14, PITCH_FROM = 0.45;
+  const look = { x: 0, y: 0, on: false, mdx: 0, mdy: 0, tdx: 0, tdy: 0, drag: false };
+  // LOOK_RATE: how fast the right stick turns Chester at full push on Normal look speed (was 2.6 before v1.14.3).
+  const LOOK_RATE = 4.0, DEAD = 0.14, PITCH_FROM = 0.35;
+  // Look speed: one setting for both chapters, kept on this device. Slow is about the old stick speed.
+  // It scales the right stick and dragging on the picture (finger or mouse). Arrow keys are not changed.
+  const LOOK_KEY = 'horridors:look', LOOK_ORDER = ['slow', 'normal', 'fast'];
+  const LOOK_NAMES = { slow: 'Slow', normal: 'Normal', fast: 'Fast' }, LOOK_MULT = { slow: 0.65, normal: 1, fast: 1.4 };
+  let lookSpeed = 'normal';
+  try { const v = window.localStorage.getItem(LOOK_KEY); if (LOOK_MULT[v]) lookSpeed = v; } catch (e) {}
+  const lookMult = () => LOOK_MULT[lookSpeed] || 1;
+  function syncLookButton() { const b = document.getElementById('btn-look-title'); if (b) b.textContent = 'Look speed: ' + LOOK_NAMES[lookSpeed]; }
+  FP.lookSpeed = () => lookSpeed;
+  FP.setLookSpeed = function (v) {
+    if (!LOOK_MULT[v]) return;
+    lookSpeed = v;
+    try { window.localStorage.setItem(LOOK_KEY, v); } catch (e) {}
+    syncLookButton();
+  };
+  FP.nextLookSpeed = function () { FP.setLookSpeed(LOOK_ORDER[(LOOK_ORDER.indexOf(lookSpeed) + 1) % LOOK_ORDER.length]); };
   // Called once a frame by the level. Gives back how far to turn (radians, + = to the right) and tilt (+ = up),
   // and whether the view should drift back to level.
   FP.look = function (dt) {
     let yaw = 0, pitch = 0;
     const lx = look.x, ly = look.y;
-    if (Math.abs(lx) > DEAD) yaw += lx * (0.45 + 0.55 * Math.abs(lx)) * LOOK_RATE * dt;
-    if (Math.abs(ly) > PITCH_FROM) pitch -= Math.sign(ly) * (Math.abs(ly) - PITCH_FROM) / (1 - PITCH_FROM) * 1.3 * dt;
-    yaw += look.mdx * 0.0042; pitch -= look.mdy * 0.0032;
-    look.mdx = 0; look.mdy = 0;
+    const m = lookMult();
+    if (Math.abs(lx) > DEAD) yaw += lx * (0.55 + 0.45 * Math.abs(lx)) * LOOK_RATE * m * dt;
+    if (Math.abs(ly) > PITCH_FROM) pitch -= Math.sign(ly) * (Math.abs(ly) - PITCH_FROM) / (1 - PITCH_FROM) * 1.8 * m * dt;
+    yaw += look.mdx * 0.0042 * m; pitch -= look.mdy * 0.0032 * m;      // mouse drag
+    yaw += look.tdx * 0.0065 * m; pitch -= look.tdy * 0.0050 * m;      // finger drag on the picture (same feel as Chapter 2)
+    look.mdx = 0; look.mdy = 0; look.tdx = 0; look.tdy = 0;
     return { yaw, pitch, level: !(look.drag || (look.on && Math.abs(ly) > PITCH_FROM)) };
   };
   FP.lookState = look;
@@ -125,6 +145,45 @@
     window.addEventListener('blur', () => up());
   }
 
+  // touch screens: drag a finger anywhere on the picture to look around (as well as the LOOK stick)
+  function wireTouchLook() {
+    const frame = document.getElementById('game-frame');
+    if (!frame || frame._fpTouch) return;
+    frame._fpTouch = true;
+    let tid = null, lx = 0, ly = 0, sx = 0, sy = 0, moving = false;
+    const SKIP = 'button, a, input, select, textarea, label, .overlay, .touch-stick, .touch-actions, .touch-btn, #fp-look, #subtitle';
+    const sideways = () => document.body.classList.contains('pseudo-fullscreen') && !document.body.classList.contains('portrait-native') && window.innerHeight > window.innerWidth;
+    const stop = () => { if (tid === null) return; tid = null; moving = false; look.drag = false; };
+    frame.addEventListener('touchstart', (e) => {
+      if (tid !== null || !H() || !H().fp || !document.body.classList.contains('fp-play')) return;
+      const t = e.changedTouches[0], el = e.target;
+      if (el && el.closest && el.closest(SKIP)) return;
+      tid = t.identifier; lx = sx = t.clientX; ly = sy = t.clientY; moving = false;
+    }, { passive: true });
+    frame.addEventListener('touchmove', (e) => {
+      if (tid === null) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier !== tid) continue;
+        if (!H() || !H().fp || !document.body.classList.contains('fp-play')) { stop(); return; }
+        if (e.cancelable) e.preventDefault();              // the page must not scroll or zoom while looking
+        if (!moving) {
+          if (Math.hypot(t.clientX - sx, t.clientY - sy) < 6) return;   // a plain tap is still a tap
+          moving = true; look.drag = true; lx = t.clientX; ly = t.clientY;
+          return;
+        }
+        let dx = t.clientX - lx, dy = t.clientY - ly;
+        // a phone held upright shows the game turned on its side: turn the finger movement the same way
+        if (sideways()) { const k = dx; dx = dy; dy = -k; }
+        look.tdx += dx; look.tdy += dy; lx = t.clientX; ly = t.clientY;
+      }
+    }, { passive: false });
+    for (const type of ['touchend', 'touchcancel']) {
+      frame.addEventListener(type, (e) => { for (const t of e.changedTouches) if (t.identifier === tid) stop(); }, { passive: true });
+    }
+    window.addEventListener('blur', stop);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  }
+
   // ---------------- the switch ----------------
   const NAMES = { top: 'From above', fp: 'First person' };
   function syncButtons() {
@@ -138,7 +197,7 @@
     if (!H() || !H().setView) return;
     H().setView(v);
     if (FP.resetLook) FP.resetLook();
-    look.mdx = look.mdy = 0;
+    look.mdx = look.mdy = look.tdx = look.tdy = 0;
     syncButtons();
     try { window.dispatchEvent(new CustomEvent('horridors:view', { detail: { view: H().view } })); } catch (e) {}
   };
@@ -203,7 +262,7 @@
   // What to say when the view is switched in the middle of a level.
   FP.switchWords = function (toFp) {
     if (!toFp) return 'Back to the view from above.';
-    return isTouch() ? 'First person. Left stick walks. Right stick looks around.' : 'First person. W walks forward. Left and Right arrows turn. Drag the mouse to look.';
+    return isTouch() ? 'First person. Left stick walks. To look around, use the right stick or drag the picture.' : 'First person. W walks forward. Left and Right arrows turn. Drag the mouse to look.';
   };
 
   // ---------------- map, turn arrows, warning ----------------
@@ -218,7 +277,7 @@
     const tl = mk('div', 'fp-turn-l', 'ui-layer fp-turn'); tl.textContent = '\u25C0';
     const tr = mk('div', 'fp-turn-r', 'ui-layer fp-turn'); tr.textContent = '\u25B6';
     ui = { map, g: map.getContext('2d'), warn, tl, tr, warnText: null, turn: 0 };
-    buildLookStick(); wireMouseLook();
+    buildLookStick(); wireMouseLook(); wireTouchLook();
     return ui;
   }
   const norm = (a) => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
@@ -267,6 +326,8 @@
     syncButtons();
     const tb = document.getElementById('btn-view-title');
     if (tb) tb.addEventListener('click', (e) => { e.preventDefault(); FP.toggle(); });
+    const lb = document.getElementById('btn-look-title');
+    if (lb) { syncLookButton(); lb.addEventListener('click', (e) => { e.preventDefault(); FP.nextLookSpeed(); }); }
     const pb = document.getElementById('btn-view');
     if (pb) pb.addEventListener('click', (e) => { e.preventDefault(); pb.blur(); FP.toggle(); });
     // the engine may decide later that 3D is not available: keep the buttons honest
