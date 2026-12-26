@@ -1,0 +1,11 @@
+# Horridors. Designed by Chester Edmunds. Built by Dad using AI.
+User-agent: *
+Allow: /
+# Old test pages and set-up notes that are not for search results
+Disallow: /GODADDY_DNS_SETUP
+Disallow: /GITHUB_SETUP
+Disallow: /horridors_3d_print_prompts
+Disallow: /README
+Disallow: /whats-new-
+
+Sitemap: https://horridors.com/sitemap.xml

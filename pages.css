@@ -1,0 +1,169 @@
+/* Horridors reading pages (About, Privacy, Not found). Designed by Chester Edmunds. Built by Dad using AI. */
+:root {
+  --bg: #07070b;
+  --surface: #12121a;
+  --surface-2: #1a1a26;
+  --ink: #eaeaf0;
+  --ink-dim: #a6a6b6;
+  --accent: #ffd94a;
+  --accent-ink: #1a1400;
+  --red: #ff5a4d;
+  --border: rgba(255, 255, 255, 0.1);
+  --radius: 12px;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 17px;
+  line-height: 1.65;
+}
+body { overflow-wrap: break-word; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:hover { color: #fff; }
+a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radius: 6px; }
+.skip { position: absolute; left: -999px; top: 0; background: var(--accent); color: var(--accent-ink); padding: 10px 14px; z-index: 10; }
+.skip:focus { left: 8px; top: 8px; }
+
+.top {
+  border-bottom: 1px solid var(--border);
+  background: #0b0b12;
+}
+.top-in {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+}
+.top-logo { display: block; line-height: 0; }
+.top-logo img { display: block; width: 168px; height: auto; }
+.top nav { display: flex; gap: 6px 18px; flex-wrap: wrap; font-size: 15px; }
+.top nav a { color: var(--ink); text-decoration: none; padding: 6px 2px; }
+.top nav a:hover, .top nav a[aria-current="page"] { color: var(--accent); }
+
+.wrap { max-width: 800px; margin: 0 auto; padding: 36px 20px 80px; }
+.wrap.wide { max-width: 960px; }
+h1 { font-size: clamp(30px, 6vw, 44px); line-height: 1.12; margin: 0 0 14px; letter-spacing: -0.5px; text-wrap: balance; }
+h2 { font-size: clamp(22px, 4vw, 27px); line-height: 1.25; margin: 48px 0 12px; color: var(--accent); text-wrap: balance; }
+h3 { font-size: 18px; margin: 26px 0 6px; color: #fff; }
+p { margin: 0 0 14px; }
+ul, ol { margin: 0 0 14px; padding-left: 24px; }
+li { margin-bottom: 6px; }
+strong { color: #fff; }
+.lead { font-size: clamp(18px, 2.6vw, 21px); color: #f4f4fa; max-width: 62ch; }
+.meta { color: var(--ink-dim); font-size: 14px; margin-bottom: 26px; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+.credit { color: var(--ink-dim); font-size: 15px; }
+
+.cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin: 22px 0 8px; }
+.btn {
+  display: inline-block;
+  padding: 13px 22px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 17px;
+  text-decoration: none;
+  border: 2px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1.2;
+}
+.btn:hover { background: #fff; border-color: #fff; color: #000; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn.ghost:hover { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+.callout {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  padding: 16px 20px;
+  border-radius: 8px;
+  margin: 22px 0;
+}
+.callout p:last-child { margin-bottom: 0; }
+
+.hero-pic { margin: 26px 0 0; }
+.hero-pic img, .trailer video { display: block; width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--border); background: #000; }
+.trailer { margin: 0; }
+.trailer figcaption, .hero-pic figcaption { color: var(--ink-dim); font-size: 14px; margin-top: 8px; }
+
+.chapters { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; margin-top: 16px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+.card h3 { margin-top: 0; font-size: 21px; }
+.card .btn { margin-top: 8px; font-size: 16px; padding: 11px 18px; }
+.card ol { columns: 2; column-gap: 24px; font-size: 15px; color: var(--ink-dim); }
+.card ol li { break-inside: avoid; }
+
+.cast { list-style: none; padding: 0; margin: 18px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 14px; }
+.cast li { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 8px 10px; text-align: center; }
+.cast img { display: block; height: 150px; width: auto; max-width: 100%; margin: 0 auto 8px; object-fit: contain; }
+.cast span { display: block; font-weight: 700; color: #fff; font-size: 15px; line-height: 1.25; }
+
+.faq details { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; }
+.faq summary { cursor: pointer; padding: 14px 18px; font-weight: 700; color: #fff; list-style-position: outside; }
+.faq summary:hover { color: var(--accent); }
+.faq details > div { padding: 0 18px 6px; }
+
+.switch-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; margin: 20px 0; }
+.switch-box .state { font-weight: 700; color: #fff; margin-bottom: 10px; }
+.switch-box .state b { color: var(--accent); }
+.switch-box .btn { font-size: 16px; padding: 11px 18px; }
+.switch-box small { display: block; margin-top: 10px; color: var(--ink-dim); font-size: 14px; }
+
+table.plain { width: 100%; border-collapse: collapse; margin: 8px 0 18px; font-size: 15.5px; }
+table.plain th, table.plain td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+table.plain th { color: var(--accent); font-size: 14px; }
+.table-scroll { overflow-x: auto; }
+
+footer.foot { border-top: 1px solid var(--border); margin-top: 56px; padding-top: 22px; color: var(--ink-dim); font-size: 14px; }
+footer.foot nav { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 10px; }
+
+.center { text-align: center; }
+.big-404 { font-size: clamp(64px, 18vw, 120px); line-height: 1; color: var(--accent); font-weight: 900; margin: 20px 0 6px; }
+
+@media (max-width: 520px) {
+  body { font-size: 16px; }
+  .wrap { padding: 26px 16px 64px; }
+  .top-logo img { width: 132px; }
+  .card ol { columns: 1; }
+  .btn { width: 100%; text-align: center; }
+  .cast { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+  .cast img { height: 120px; }
+}
+
+/* Shop page (for grown-ups). Nothing is sold on horridors.com itself; the shop is a separate website. */
+.shop-grid { list-style: none; padding: 0; margin: 18px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+.shop-grid li { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }
+.shop-grid img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; background: #e8e4dc; }
+.shop-grid li.poster img { object-fit: contain; background: #0d0d14; padding: 14px; }
+.shop-grid .info { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.shop-grid .kind { color: var(--ink-dim); font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; }
+.shop-grid h3 { margin: 0; font-size: 18px; }
+.shop-grid p { margin: 0; color: var(--ink-dim); font-size: 15px; line-height: 1.5; }
+.shop-state { font-weight: 700; color: #fff; }
+.btn[disabled] { opacity: 0.55; cursor: not-allowed; background: transparent; color: var(--accent); }
+.btn[disabled]:hover { background: transparent; color: var(--accent); border-color: var(--accent); }
+dialog.gate { background: var(--surface-2); color: var(--ink); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; width: min(92vw, 440px); }
+dialog.gate::backdrop { background: rgba(0, 0, 0, 0.72); }
+dialog.gate h2 { margin: 0 0 8px; font-size: 22px; }
+dialog.gate label { display: block; font-weight: 700; color: #fff; margin: 14px 0 6px; }
+dialog.gate input { width: 100%; font: inherit; font-size: 20px; padding: 10px 12px; border-radius: 8px; border: 2px solid var(--border); background: #0b0b12; color: #fff; }
+dialog.gate input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+dialog.gate .gate-msg { min-height: 1.6em; color: var(--red); font-size: 15px; margin: 8px 0 0; }
+dialog.gate .cta-row { margin: 10px 0 0; }
+dialog.gate .btn { font-size: 16px; padding: 11px 18px; }
+@media (max-width: 560px) {
+  .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .shop-grid .info { padding: 10px 12px 12px; }
+  .shop-grid h3 { font-size: 16px; }
+  .shop-grid p { font-size: 14px; }
+}

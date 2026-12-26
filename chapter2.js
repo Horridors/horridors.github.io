@@ -118,6 +118,44 @@
     return 'easy';
   }
 
+  // Play counter (analytics.js): one more start when Start is tapped, one more win when the
+  // "you did it" panel comes up. Plain totals only: no names, no cookies.
+  function countPlays(ui) {
+    try {
+      var st = window.HorridorsStats;
+      if (!st || !ui) return;
+      ui.addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('#c2-start-btn') : null;
+        if (!b) return;
+        st.event('ch2/level-' + level + '/start', 'Chapter 2 Level ' + level + ' started');
+        setTimeout(function () {                 // a moment later, once the level has saved how hard it is set
+          var sv = null;
+          try { sv = JSON.parse(lsGet(SAVE_KEY) || 'null'); } catch (e2) {}
+          var d = sv && sv.difficulty;
+          if (typeof d === 'string' && /^(easy|medium|hard|extreme)$/.test(d)) st.event('ch2/difficulty-' + d, 'Chapter 2 played on ' + d);
+        }, 400);
+      }, true);
+      var panel = null, mo = null;
+      var won = function () {
+        if (!panel || panel.classList.contains('hidden')) return;
+        st.event('ch2/level-' + level + '/win', 'Chapter 2 Level ' + level + ' won');
+        if (level === LEVELS) st.event('ch2/complete', 'Chapter 2 finished');
+      };
+      // only the win panel itself is watched (and found again if the level ever redraws its menus)
+      var attach = function () {
+        var w = document.getElementById('c2-win');
+        if (!w || w === panel) return;
+        panel = w;
+        if (mo) mo.disconnect();
+        mo = new MutationObserver(won);
+        mo.observe(w, { attributes: true, attributeFilter: ['class'] });
+        won();
+      };
+      attach();
+      new MutationObserver(attach).observe(ui, { childList: true });
+    } catch (e) {}
+  }
+
   async function start() {
     if (busy || running) return;
     busy = true; btn.classList.add('hidden'); say('Loading...', true);
@@ -150,6 +188,7 @@
       addLevelPickers();
       try { new MutationObserver(function () { addLevelPickers(); }).observe(host.ui, { childList: true }); } catch (e2) {}
       watchPanels();
+      countPlays(host.ui);
       lsSet(LEVEL_KEY, String(level));
       gate.classList.add('hidden');
     } catch (e) {

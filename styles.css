@@ -4023,3 +4023,23 @@ body.h3d-fp.fp-play.has-touch:not(.controls-hidden) #btn-mute {
 @media (hover: none) {
   .frame-btn:hover:not(:disabled):not(.flashing) { border-color: var(--border); color: var(--text-muted); transform: none; }
 }
+
+/* v2.1.0: small links under the title screen (About the game, Privacy) */
+.title-links-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: #8f8fa0;
+}
+.title-links-row a {
+  color: #c9c9d6;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 11px 6px;
+}
+.title-links-row a:hover,
+.title-links-row a:focus-visible { color: #ffd94a; }

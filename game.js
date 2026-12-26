@@ -1337,6 +1337,17 @@ function __walletBeginLevelRun(n) {
   if (window.HorridorsWallet && window.HorridorsWallet.beginLevelRun) {
     try { window.HorridorsWallet.beginLevelRun(n); } catch (e) {}
   }
+  // Play counter (analytics.js): one more start for this level. No names, no cookies.
+  try {
+    const st = window.HorridorsStats;
+    if (st && n >= 1 && n <= 8) {
+      st.event('ch1/level-' + n + '/start', 'Chapter 1 Level ' + n + ' started');
+      const d = (window.__difficulty && window.__difficulty.id && window.__difficulty.id()) || '';
+      if (/^(easy|medium|hard|extreme)$/.test(d)) st.event('ch1/difficulty-' + d, 'Chapter 1 played on ' + d);
+      const fp = window.HorridorsFP;
+      if (fp && typeof fp.active === 'function') st.event(fp.active(n) ? 'ch1/view-first-person' : 'ch1/view-third-person', 'Chapter 1 view');
+    }
+  } catch (e) {}
 }
 function __walletRestoreLevelRun() {
   if (window.HorridorsWallet && window.HorridorsWallet.restoreLevelRun) {

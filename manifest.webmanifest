@@ -1,7 +1,7 @@
 {
-  "name": "Horridors — Chapter 1",
+  "name": "Horridors",
   "short_name": "Horridors",
-  "description": "A kid-friendly horror adventure. Chester must face the Horridors to rescue Mum.",
+  "description": "A free, kid-friendly 3D horror adventure. Chester must face the Horridors to rescue his Mum. Two chapters, 19 levels.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",
@@ -9,7 +9,7 @@
   "orientation": "landscape",
   "background_color": "#07070b",
   "theme_color": "#07070b",
-  "lang": "en",
+  "lang": "en-GB",
   "categories": ["games", "entertainment", "kids"],
   "icons": [
     {

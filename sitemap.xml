@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
+  <url>
+    <loc>https://horridors.com/</loc>
+    <lastmod>2026-12-26</lastmod>
+    <image:image><image:loc>https://horridors.com/og-image.png</image:loc></image:image>
+    <video:video>
+      <video:thumbnail_loc>https://horridors.com/teaser/teaser-poster.jpg</video:thumbnail_loc>
+      <video:title>Horridors 2 trailer: Chapter 2 is out now</video:title>
+      <video:description>The trailer for Horridors Chapter 2, Deaths of the Shop. A free, kid-friendly 3D horror game. Designed by Chester Edmunds. Built by Dad using AI.</video:description>
+      <video:content_loc>https://horridors.com/teaser/horridors-2-teaser.mp4</video:content_loc>
+      <video:duration>39</video:duration>
+      <video:publication_date>2026-12-26T15:10:00+00:00</video:publication_date>
+      <video:family_friendly>yes</video:family_friendly>
+    </video:video>
+  </url>
+  <url>
+    <loc>https://horridors.com/chapter2.html</loc>
+    <lastmod>2026-12-26</lastmod>
+  </url>
+  <url>
+    <loc>https://horridors.com/about/</loc>
+    <lastmod>2026-12-26</lastmod>
+  </url>
+  <url>
+    <loc>https://horridors.com/privacy/</loc>
+    <lastmod>2026-12-26</lastmod>
+  </url>
+</urlset>

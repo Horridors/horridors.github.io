@@ -1,0 +1,9 @@
+New: an "About the game" page that tells grown-ups and new players what Horridors is, with the trailer and the whole Chapter 1 cast.
+New: a play counter, so Chester can see how many people play his game and which levels are too hard. It counts plain totals only. No names, no cookies. It stays off until Dad switches it on.
+New: a switch on the Privacy page to stop your device being counted. The game works exactly the same either way.
+New: small "About the game" and "Privacy" links at the bottom of the title screen.
+New: a Shop page for grown-ups, showing the T-shirt and poster designs. The shop is not open yet, and there is still nothing to buy in the game.
+Changed: the Privacy page has been rewritten in plain English. It now explains the play counter, the leaderboard and the services the website uses.
+Changed: the picture that shows when you share horridors.com now has the real characters, 2 chapters and 19 levels.
+Changed: the website tells search engines properly what Horridors is, so it is easier to find.
+Designed by Chester Edmunds. Built by Dad using AI.
