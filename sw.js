@@ -1,6 +1,6 @@
 // Horridors — Service Worker (offline cache)
 // Cache-first strategy for static assets. Bump CACHE_VERSION on any meaningful change.
-const CACHE_VERSION = 'horridors-v68-1.17.0';
+const CACHE_VERSION = 'horridors-v70-2.0.0';
 const ASSETS = [
   './',
   './index.html',
@@ -48,7 +48,7 @@ const ASSETS = [
   './cutscenes/sockyshok.webp',
   './cutscenes/thistle.webp',
   './teaser.js',
-  './teaser/teaser-poster.jpg',
+  './teaser/teaser-poster.jpg?v=2',
   './vendor/three.module.min.js',
   // v1.2.5 L1 painterly props
   './props/sp_locker1_red.png',

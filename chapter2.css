@@ -20,6 +20,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .gate-link{display:inline-block;margin-top:14px;color:#b9bacb;font-size:14px;min-height:44px;line-height:44px;padding:0 12px;text-decoration:underline}
 #c2-gate-msg{min-height:22px;margin-top:10px;font-size:14px;font-weight:600;color:#ffb3ba}
 #c2-gate-msg.ok{color:var(--success)}
+.gate-btn.hidden{display:none}
 .gate-card.shake{animation:gate-shake .35s}
 @keyframes gate-shake{20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
 @media (max-height:430px){.gate-lock{display:none}.gate-card{padding:12px 18px}.gate-card p{margin:4px 0 8px}#c2-code{height:48px}.gate-btn{min-height:46px;margin-top:8px}.gate-link{margin-top:4px}}

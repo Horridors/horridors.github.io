@@ -1,0 +1,10 @@
+Horridors 2 is OUT NOW. Chapter 2, "Deaths of the Shop", is open to everyone. No secret code is needed any more.
+New: tap "Play Chapter 2 (out now)" on the title screen. All eleven levels are there.
+New: Chapter 2 now has a proper ending. Finish Level 11, "The Legs", to see it.
+New: when the cage opens, Chester, Dad and the friends go up in the elevator and out through the big doors, into the warm morning sunshine.
+New: Mum is there. She went to get help and she never stopped looking. The family is together again.
+New: one last look at the old grey shop. High up in the dark, something moves. Whose legs were they? That is a mystery for Chapter 3.
+New: the Chapter 2 credits. Designed by Chester Edmunds. Built by Dad using AI.
+New: a "Watch the ending again" button on the last screen. You can skip the ending at any time with "Skip film".
+Fixed: the Thistle Bot's window is now empty when Thistle and Inky Bin are standing outside it. Chester spotted this one.
+Changed: the video at the top of the title screen now says OUT NOW.

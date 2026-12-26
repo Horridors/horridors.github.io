@@ -3537,9 +3537,14 @@ body.has-touch #subtitle {
   justify-content: center;
 }
 
-/* Door to Chapter 2 (the page behind it asks for the secret code) */
+/* phones held upright: leave room so the last button scrolls clear of the touch pad */
+body.has-touch.portrait-native .title-leaderboard-row {
+  margin-bottom: 150px;
+}
+
+/* Door to Chapter 2 (out now: no code needed) */
 .title-chapter2-row {
-  margin-top: 8px;
+  margin: 0 0 16px;
   display: flex;
   justify-content: center;
 }
@@ -3547,17 +3552,16 @@ body.has-touch #subtitle {
   display: inline-block;
   margin-top: 0;
   text-decoration: none;
-  color: #ffd94a;
-  border-color: rgba(255, 217, 74, 0.55);
+  font-weight: 800;
+  color: #17130a;
+  background: #ffd94a;
+  border-color: #ffd94a;
 }
 .title-chapter2-link:hover,
 .title-chapter2-link:focus-visible {
-  color: #fff3b0;
-  border-color: #ffd94a;
-}
-/* phones held upright: leave room so the button scrolls clear of the touch pad */
-body.has-touch.portrait-native .title-chapter2-row {
-  margin-bottom: 150px;
+  color: #17130a;
+  background: #ffe680;
+  border-color: #fff3b0;
 }
 
 /* Leaderboard panel */

@@ -43,7 +43,7 @@
       href="https://fonts.googleapis.com/css2?family=Creepster&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=162" />
+    <link rel="stylesheet" href="./styles.css?v=163" />
     <link rel="stylesheet" href="./cutscenes.css?v=151" />
   </head>
   <body>
@@ -329,11 +329,14 @@
         <div id="overlay-title" class="overlay">
           <div class="overlay-content">
             <figure class="title-teaser">
-              <video id="title-teaser-video" class="title-teaser-video" controls playsinline preload="none" poster="./teaser/teaser-poster.jpg" aria-label="Horridors 2 teaser video">
-                <source src="./teaser/horridors-2-teaser.mp4" type="video/mp4" />
+              <video id="title-teaser-video" class="title-teaser-video" controls playsinline preload="none" poster="./teaser/teaser-poster.jpg?v=2" aria-label="Horridors 2 trailer. Chapter 2 is out now.">
+                <source src="./teaser/horridors-2-teaser.mp4?v=2" type="video/mp4" />
               </video>
-              <figcaption class="title-teaser-caption">Watch the Horridors 2 teaser</figcaption>
+              <figcaption class="title-teaser-caption">Horridors 2 is OUT NOW. Watch the trailer.</figcaption>
             </figure>
+            <div class="title-chapter2-row">
+              <a id="btn-open-chapter2" class="btn-ghost title-chapter2-link" href="./chapter2.html">▶ Play Chapter 2 (out now)</a>
+            </div>
             <div class="title-brand"><img src="./logo.png" alt="HORRIDORS" class="title-brand-logo" width="2048" height="597" /></div>
             <div class="title-sub">Level 1 — The Red Keycard Hall</div>
             <div class="title-body">
@@ -370,9 +373,6 @@
             </div>
             <div class="title-leaderboard-row">
               <button id="btn-open-leaderboard" class="btn-ghost">⏱ Leaderboard — fastest runs</button>
-            </div>
-            <div class="title-chapter2-row">
-              <a id="btn-open-chapter2" class="btn-ghost title-chapter2-link" href="./chapter2.html">🔒 Chapter 2 (secret code needed)</a>
             </div>
           </div>
         </div>

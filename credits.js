@@ -58,7 +58,7 @@
     { kind: 'blank' },
     { kind: 'hero', title: 'Chapter 1', sub: 'Complete' },
     { kind: 'blank' },
-    { kind: 'hero', sub: 'Chapter 2 — Coming Soon' },
+    { kind: 'hero', sub: 'Chapter 2 is out now' },
     { kind: 'blank' },
     { kind: 'blank' },
     { kind: 'hero', title: '— The End —' },
