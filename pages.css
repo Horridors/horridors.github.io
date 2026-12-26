@@ -150,6 +150,13 @@ footer.foot nav { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 
 .shop-grid h3 { margin: 0; font-size: 18px; }
 .shop-grid p { margin: 0; color: var(--ink-dim); font-size: 15px; line-height: 1.5; }
 .shop-state { font-weight: 700; color: #fff; }
+.shop-grid .buy-row { display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding-top: 12px; }
+.shop-grid .buy { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 9px 14px; border-radius: 10px; border: 2px solid var(--accent); background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 15px; font-weight: 700; line-height: 1.25; text-align: left; cursor: pointer; }
+.shop-grid .buy strong { color: inherit; white-space: nowrap; }
+.shop-grid .buy:hover { background: #fff; border-color: #fff; color: #000; }
+.shop-grid .buy:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.shop-grid .buy[disabled] { opacity: 0.55; cursor: not-allowed; }
+.shop-grid .soon { margin-top: auto; padding-top: 12px; font-weight: 700; color: var(--ink-dim); }
 .btn[disabled] { opacity: 0.55; cursor: not-allowed; background: transparent; color: var(--accent); }
 .btn[disabled]:hover { background: transparent; color: var(--accent); border-color: var(--accent); }
 dialog.gate { background: var(--surface-2); color: var(--ink); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; width: min(92vw, 440px); }
@@ -166,4 +173,5 @@ dialog.gate .btn { font-size: 16px; padding: 11px 18px; }
   .shop-grid .info { padding: 10px 12px 12px; }
   .shop-grid h3 { font-size: 16px; }
   .shop-grid p { font-size: 14px; }
+  .shop-grid .buy { font-size: 14px; padding: 8px 10px; flex-wrap: wrap; gap: 2px 8px; }
 }

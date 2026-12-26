@@ -4043,3 +4043,8 @@ body.h3d-fp.fp-play.has-touch:not(.controls-hidden) #btn-mute {
 }
 .title-links-row a:hover,
 .title-links-row a:focus-visible { color: #ffd94a; }
+/* v2.2.0: on narrow phones the Shop link sits on its own line, so no dot is left hanging */
+@media (max-width: 440px) {
+  .title-links-row .title-links-sep-shop { display: none; }
+  .title-links-row a.title-links-shop { flex-basis: 100%; text-align: center; }
+}

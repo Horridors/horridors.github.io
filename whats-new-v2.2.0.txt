@@ -1,0 +1,7 @@
+New: the Horridors shop is open. It has T-shirts, hoodies and posters with the characters from the game. It is for grown-ups, on a separate website run by a printing company called Teemill.
+New: every item on the Shop page now has its own button and price. A grown-up answers a quick sum before going to the shop.
+New: the Shop page shows real pictures of the T-shirts and hoodies.
+New: a small "Shop (grown-ups)" link at the bottom of the title screen.
+Changed: the Privacy page explains how the shop works. Nothing is bought or paid for on horridors.com.
+The same as always: the game is free, and there is nothing to buy in the game.
+Designed by Chester Edmunds. Built by Dad using AI.
