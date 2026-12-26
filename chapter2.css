@@ -28,12 +28,14 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .c2s-old{display:none!important}
 .c2s-levels{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin:6px 4px;max-width:100%;vertical-align:middle}
 .c2s-levels span{font:700 14px/1 var(--font-body);color:#c9cad8;margin-right:2px}
+/* nine levels or more: the buttons get a little narrower when they have to, so they always stay on one line */
+.c2s-levels.many{flex-wrap:nowrap}.c2s-levels.many span{flex:0 0 auto}.c2s-levels.many .c2s-lv{flex:0 1 44px;min-width:0}
 .c2s-lv{flex:0 0 auto;width:44px;height:44px;padding:0;border-radius:12px;border:2px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#eaeaf0;font:800 18px/1 var(--font-body);touch-action:manipulation}
 .c2s-lv.on{background:var(--yellow);border-color:var(--yellow);color:#17130a;cursor:default!important}
 .c2s-lv:focus-visible{outline:3px solid #7ad7ff;outline-offset:2px}
 .c2s-lv:not(.on):active{background:rgba(255,255,255,.22)}
 @media (hover:hover){.c2s-lv:not(.on):hover{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.5)}}
-@media (max-height:430px){.c2s-levels{gap:5px;margin:3px 4px}.c2s-lv{width:36px;height:38px;border-radius:10px;font-size:16px}.c2s-levels.many{gap:3px}.c2s-levels.many span{display:none}.c2s-levels.many .c2s-lv{width:31px}}
+@media (max-height:430px){.c2s-levels{gap:5px;margin:3px 4px}.c2s-lv{width:36px;height:38px;border-radius:10px;font-size:16px}.c2s-levels.many{gap:3px}.c2s-levels.many span{display:none}.c2s-levels.many .c2s-lv{width:31px;flex-basis:31px}}
 @media (max-height:430px){:is(#c2-start,#c2-win) .c2s-levels~.c2-btn.ghost{min-height:38px;padding:0 12px;font-size:13px;margin:3px 3px}}
 @media (orientation:portrait) and (max-width:520px){
   .c2s-levels{display:grid;grid-template-columns:repeat(var(--c2s-cols,8),minmax(0,46px));gap:5px;width:100%;margin:6px 0 4px}
