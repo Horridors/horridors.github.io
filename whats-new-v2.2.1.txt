@@ -1,0 +1,4 @@
+New: the About page has links to the Horridors pages on TikTok and Instagram. They are for grown-ups.
+Changed: the play counter can now count which item on the Shop page a grown-up goes to look at. It never counts who. The Privacy page explains it.
+The same as always: the game is free, and there is nothing to buy in the game.
+Designed by Chester Edmunds. Built by Dad using AI.

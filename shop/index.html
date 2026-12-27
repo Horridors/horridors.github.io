@@ -249,9 +249,19 @@
     var target = SHOP_ALL;   // where the grown-up goes once the sum is answered
     var lastButton = null;
 
+    function count(name, title) {
+      try { if (window.HorridorsStats) window.HorridorsStats.event(name, title); } catch (err) {}
+    }
+    // The name used when counting: the item's short name, or "all" for the whole shop.
+    function itemName(button) {
+      var slug = (button && button.getAttribute && button.getAttribute('data-buy')) || 'all';
+      return slug.replace(/^horridors-/, '');
+    }
+
     function ask(url, button) {
       target = url;
       lastButton = button;
+      count('shop/tapped-a-button', 'Tapped a button on the Shop page');
       newSum();
       if (gate.showModal) { gate.showModal(); answer.focus(); }
       else { window.location.href = target; }   // very old browsers: no pop-up box available
@@ -275,7 +285,8 @@
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (parseInt(answer.value, 10) === right) {
-        try { if (window.HorridorsStats) window.HorridorsStats.event('shop/went-to-shop', 'Went to the shop'); } catch (err) {}
+        count('shop/went-to-shop', 'Went to the shop');
+        count('shop/go/' + itemName(lastButton), 'Went to the shop: ' + itemName(lastButton));
         gate.close();
         window.location.href = target;
       } else {
