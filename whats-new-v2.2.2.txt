@@ -1,0 +1,4 @@
+New: the play counter is switched on, so the family can see how many people play. It counts visits and levels, never people. No cookies, and your name is never sent.
+You can switch it off for your device on the Privacy page.
+The same as always: the game is free, and there is nothing to buy in the game.
+Designed by Chester Edmunds. Built by Dad using AI.

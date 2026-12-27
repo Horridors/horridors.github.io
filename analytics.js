@@ -17,7 +17,7 @@
 
   // The GoatCounter site code (the first part of the dashboard address).
   // EMPTY MEANS COUNTING IS SWITCHED OFF: this file then sends nothing at all.
-  var SITE_CODE = '';
+  var SITE_CODE = 'horridors';
   var ALLOW_LOCAL = false;                 // tests only
   var OFF_KEY = 'horridors:stats:off';     // '1' = this device asked not to be counted
   var done = {};                           // each thing is counted once per page load
