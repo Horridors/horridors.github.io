@@ -1,0 +1,4 @@
+New: in Levels 1 and 2 of Chapter 1, coins are picked up just by walking over them. No button to press. The coin stash in the red locker, the fish treat and the hidden gem work the same way.
+Thank you to the player who suggested it.
+Keys, batteries, the keycard and the Elemental Hand still need the Use button, because picking them up starts something.
+Designed by Chester Edmunds. Built by Dad using AI.

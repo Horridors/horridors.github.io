@@ -441,6 +441,18 @@ for (const f of furniture) {
 // These are not behind furniture — they're visible on the floor. Items hidden in furniture spawn on search.
 const items = [];
 function addItem(props) { items.push(Object.assign({ collected: false }, props)); }
+// v2.3.0: coins, coin stashes and hidden gems are picked up by walking over them (no button press).
+// Story things (keycard, keys, batteries) still need the Use button, because picking them up starts something.
+const AUTO_PICK_R = 32;                       // reach, from the middle of Chester to the middle of the thing
+function isWalkOverPickup(it) { return it.icon === 'coin' || it.icon === 'gem'; }
+function tickWalkOverPickups() {
+  const cx = player.x + player.w/2, cy = player.y + player.h/2;
+  for (const it of items) {
+    if (it.collected || !isWalkOverPickup(it)) continue;
+    const dx = it.x - cx, dy = it.y - cy;
+    if (dx*dx + dy*dy < AUTO_PICK_R * AUTO_PICK_R) { it.collected = true; if (it.onPickup) it.onPickup(); }
+  }
+}
 
 // --- Corridor collectibles (coins only now; Toy Key moved to Picture Puzzle reward) ---
 // These are Mum's coins — every one counts for the vending machine (later level).
@@ -781,6 +793,7 @@ function nearestInteractable() {
   // Items
   for (const it of items) {
     if (it.collected) continue;
+    if (it.icon === 'coin') continue;        // coins are walk-over only, so they never take the Use button from a cupboard or a door
     const dx = (it.x) - cx, dy = (it.y) - cy;
     const d = dx*dx + dy*dy;
     if (d < R2 && score(dx, dy, d) < bestD) { bestD = score(dx, dy, d); best = { kind: 'item', ref: it }; }
@@ -1735,6 +1748,7 @@ function update(dt) {
   if (dx || dy) player.walkPhase += dt * 9;
 
   moveWithCollisions(player, player.vx * dt, player.vy * dt);
+  tickWalkOverPickups();
 
   // Mother glimpse — plays once mid-corridor to set the stakes
   if (!state.motherTriggered && player.x > 1380 && player.x < 1460 && player.y > 960 && player.y < 1060) {
@@ -2817,7 +2831,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Debug
-window.__game = { state, player, monster, hollow, items, furniture, walls, doors, ROOMS, TREASURE, Puzzle, Combo };
+window.__game = { state, player, monster, hollow, items, furniture, walls, doors, ROOMS, TREASURE, Puzzle, Combo, goal: l1Goal, near: nearestInteractable };
 
 // =========================================================================
 // AUTO-SAVE WIRING (added after Ellie's feedback — game now persists progress)

@@ -665,6 +665,7 @@
     // items
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
+      if (it.icon === 'coin' || it.icon === 'fishtreat') continue;   // walk-over only (v2.3.0), so they never take the Use button
       const dx = it.x - cx, dy = it.y - cy;
       const d = dx*dx + dy*dy;
       if (d < R2 && sc(dx, dy, d) < bestD) { bestD = sc(dx, dy, d); best = { type: 'item', idx: i, label: it.prompt || 'Pick up', x: it.x, y: it.y, top: 0.95 }; }
@@ -1794,6 +1795,16 @@
           c.got = true;
           window.HorridorsWallet.addCoins(c.v);
         }
+      }
+    }
+    // v2.3.0: the coins, the fish treat and the hidden gem that used to need the Use button are walk-over too.
+    // Story things (the gadget, valve handles, the Water crystal) still need the button.
+    {
+      const pcx = player.x + player.w/2, pcy = player.y + player.h/2;
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        if (it.icon !== 'coin' && it.icon !== 'fishtreat' && it.icon !== 'gem') continue;
+        if (Math.hypot(pcx - it.x, pcy - it.y) < 32) collectItem(i);
       }
     }
     if (dx || dy) { if (!fp) player.facing = Math.atan2(dy, dx); player.lastMoveX = dx; player.lastMoveY = dy; player.walkPhase = (player.walkPhase || 0) + dt * 9; }
